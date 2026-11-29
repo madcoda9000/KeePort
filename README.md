@@ -177,6 +177,8 @@ docker compose up -d --build
 | 📂 WebDAV | `http://<host>:8080/webdav` |
 | 🛠️ Admin console | **`https://<host>:8081/admin`** (self-signed certificate, LAN only) |
 
+Port `8080` or `8081` already taken on your host? Set `KEEPORT_HTTP_HOST_PORT` and `KEEPORT_ADMIN_HOST_PORT` in `.env`, e.g. `8090` and `8444`, and open the admin console at `https://<host>:8444/admin` ([details](docs/DEPLOYMENT.md#ports-already-in-use)).
+
 Open the admin console with **`https://`**. Your browser warns once about the self-signed certificate — accept it ([details](docs/DEPLOYMENT.md#the-admin-certificate-warning)). HTTPS is what lets the browser create encrypted vaults.
 
 **First steps in the admin console:** create the administrator → create a user → create or upload a vault and grant access → create a WebDAV app password per device.

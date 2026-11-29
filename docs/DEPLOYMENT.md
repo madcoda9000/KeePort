@@ -49,7 +49,33 @@ flowchart LR
 | Port | Serves | Who should reach it |
 |---|---|---|
 | `8080` (host port configurable) | Web vault, WebDAV, health check | Your devices — through HTTPS if anything leaves your LAN |
-| `8081` | Admin console and admin API — **HTTPS** with a self-signed certificate | Only you, from your LAN or a VPN. **Never the internet.** |
+| `8081` (host port configurable) | Admin console and admin API — **HTTPS** with a self-signed certificate | Only you, from your LAN or a VPN. **Never the internet.** |
+
+### Ports already in use
+
+Many NAS and servers already use `8080` or `8081`, for example for their own web interface, another container or a download manager. Docker then refuses to start KeePort with `Bind for 0.0.0.0:8081 failed: port is already allocated` or `address already in use`.
+
+Check which ports are free before you install (on a NAS via SSH, with `sudo`):
+
+```bash
+sudo netstat -tln | grep -E ':(8080|8081) '     # no output: both ports are free
+sudo ss -ltn | grep -E ':(8080|8081) '         # the same on Linux servers without netstat
+```
+
+Pick free host ports in `.env` — only the side on your NAS or server changes, inside the container KeePort keeps `8080` and `8081`:
+
+```dotenv
+KEEPORT_HTTP_HOST_PORT=8090      # web vault and WebDAV
+KEEPORT_ADMIN_HOST_PORT=8444     # admin console
+```
+
+Then run `docker compose up -d` (with `sudo` on Synology). Everything that names the port changes with it:
+
+- **Admin console:** `https://<nas-ip>:8444/admin` instead of `:8081`. The self-signed certificate stays the same, so there is no new warning.
+- **Web vault and KeePass apps:** `http://<nas-ip>:8090` and `http://<nas-ip>:8090/webdav`, and the destination port of your reverse proxy rule.
+- **SSH tunnel and Caddy/nginx** on a server: use the new host port, e.g. `ssh -L 8444:127.0.0.1:8444 user@server` and `reverse_proxy 127.0.0.1:8090`.
+
+The examples in this guide use the defaults `8080` and `8081`; replace them with your ports.
 
 ### Who can reach the admin console?
 
@@ -115,7 +141,10 @@ Set these values in `.env` (adjust the IP):
 ```dotenv
 KEEPORT_DATA=/volume1/docker/keeport-data
 KEEPORT_HTTP_HOST_PORT=8080
+KEEPORT_ADMIN_HOST_PORT=8081
 ```
+
+If one of the ports is taken on your NAS, pick another one here ([how to check](#ports-already-in-use)).
 
 Download the image and start:
 
@@ -213,7 +242,10 @@ Set these values in `.env`:
 ```dotenv
 KEEPORT_DATA=/share/Container/keeport-data
 KEEPORT_HTTP_HOST_PORT=8090
+KEEPORT_ADMIN_HOST_PORT=8081
 ```
+
+If `8081` is taken as well, pick another admin port here ([how to check](#ports-already-in-use)).
 
 Download the image and start:
 
@@ -656,7 +688,7 @@ Use an absolute path for `KEEPORT_DATA`. A relative path such as `./keeport-data
 | `KEEPORT_ADMIN_HTTPS` | `true` | Serve the admin console over HTTPS with a self-signed certificate. `false` if a reverse proxy does TLS. |
 | `KEEPORT_ADMIN_TLS_HOSTS` | *(empty)* | Extra names/IPs for the admin certificate, comma-separated, e.g. `192.168.1.20, nas.local`. |
 | `KEEPORT_FAVICON_DOWNLOAD` | `true` | Lets users store a website's icon in a vault entry ("Save website icon"). KeePort then fetches the icon once from the public site, only over HTTPS and never from addresses in your network. Set to `false` if the server has no internet access or must not contact other sites. |
-| `KEEPORT_ADMIN_HOST_PORT` | `8081` | Host port for the admin console. The container side is always `8081`. |
+| `KEEPORT_ADMIN_HOST_PORT` | `8081` | Host port for the admin console, e.g. `8444` if `8081` is taken ([details](#ports-already-in-use)). The container side is always `8081`. |
 | `KEEPORT_COOKIE_SECURE` | `false` | Set to `true` once KeePort is served over HTTPS (`yes`/`no` also work). |
 | `KEEPORT_PASSKEY_RP_ID` / `KEEPORT_PASSKEY_ORIGINS` | *(empty: the page's domain)* | Only if passkeys fail behind your proxy: the domain (e.g. `vault.example.com`) and the address(es) users open (e.g. `https://vault.example.com`, comma-separated). |
 | `KEEPORT_TRUSTED_PROXIES` | *(empty: loopback only)* | Reverse proxies whose `X-Forwarded-For` is accepted — `gateway` for a proxy on the same host, or IPs/CIDR networks, comma-separated. See [Trust your reverse proxy](#-trust-your-reverse-proxy). |
@@ -678,8 +710,8 @@ Limits apply per client address. Behind a reverse proxy, [trust the proxy](#-tru
 | Container restarts again and again | Read the first lines of the log (`sudo docker compose logs keeport`, or **Container Manager → Container → keeport → Log**). A line starting with `KeePort cannot start:` names the setting in `.env` to fix. |
 | No `setup token` in the log | An administrator already exists. Sign in at `/admin`. |
 | `KeePort cannot write to data directory` on start | The data folder must belong to UID/GID `1000:1000` (`chown -R 1000:1000 <folder>`). |
-| Port 8080 already in use (QNAP) | Set `KEEPORT_HTTP_HOST_PORT=8090` and run `docker compose up -d`. |
-| Admin console returns `404` on port 8080 | Expected — the admin console only answers on the admin port (`8081`). |
+| `port is already allocated` or `address already in use` on start | Another program uses `8080` or `8081` on the host. Set `KEEPORT_HTTP_HOST_PORT` or `KEEPORT_ADMIN_HOST_PORT` in `.env` to a free port and run `docker compose up -d` ([details](#ports-already-in-use)). |
+| Admin console returns `404` on port 8080 | Expected — the admin console only answers on the admin port (`8081`, or `KEEPORT_ADMIN_HOST_PORT`). |
 | Admin console not reachable from your PC | Use **`https://`** — plain `http://` to the admin port fails ("connection reset", "sent an invalid response"). Check `KEEPORT_ADMIN_BIND` and that the admin host port matches. |
 | Browser warns "connection is not private" on the admin console | Expected with the self-signed certificate — accept it once ([details](#the-admin-certificate-warning)). |
 | Signed out right after signing in | You open KeePort over plain HTTP while `KEEPORT_COOKIE_SECURE=true`. Use the HTTPS address, or set it to `false` for LAN-only HTTP. |
