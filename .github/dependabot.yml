@@ -1,0 +1,13 @@
+# Proposes updates for the GitHub Actions used in .github/workflows as pull requests (pinned commit SHAs included).
+# npm and NuGet are not listed: new package versions are reviewed by hand (see CONTRIBUTING.md).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: "ci"
+    groups:
+      actions:
+        patterns: ["*"]

@@ -18,7 +18,7 @@
 | 🟩 **QNAP NAS** with QTS 5 or QuTS hero | [QNAP](#-qnap-qts--quts-hero) | ~15 minutes, SSH |
 | 🐧 **Linux server or VPS** with Docker | [Linux server](#-linux-server-caddy--nginx) | ~10 minutes, plus Caddy or nginx |
 
-All paths use the same `docker-compose.yml` and end with the same [first steps in the admin console](#-first-steps-in-the-admin-console).
+All paths use the same `docker-compose.yml` and end with the same [first steps in the admin console](#-first-steps-in-the-admin-console). It starts the ready-made image of the release (`amd64` and `arm64`) from GitHub, so nothing has to be built on the NAS. See [the image](#-the-image) for Docker Hub, verifying the image and building it yourself.
 
 > [!IMPORTANT]
 > Always install a **release** (for example `v0.27.5`), not the development branch. The latest version is listed on the [Releases page](https://github.com/madcoda9000/KeePort/releases). The examples below use `v0.27.5`.
@@ -117,10 +117,10 @@ KEEPORT_DATA=/volume1/docker/keeport-data
 KEEPORT_HTTP_HOST_PORT=8080
 ```
 
-Build and start (the first build takes a few minutes):
+Download the image and start:
 
 ```bash
-sudo docker compose up -d --build
+sudo docker compose up -d
 sudo docker compose logs keeport | grep -i "setup token"
 ```
 
@@ -133,7 +133,7 @@ sudo docker compose logs keeport | grep -i "setup token"
 1. Download `Source code (tar.gz)` of the release from the [Releases page](https://github.com/madcoda9000/KeePort/releases), unpack it on your computer and rename the folder to `keeport`.
 2. In `keeport`, copy `.env.example` to `.env`. Leave `KEEPORT_DATA` at its default — the GUI cannot set the folder owner to UID 1000, so the data stays in a Docker volume.
 3. **File Station** → upload the `keeport` folder into the shared folder `docker`.
-4. **Container Manager → Project → Create**: project name `keeport`, path `/docker/keeport`, choose the existing `docker-compose.yml`, then **Next → Done**. Container Manager builds the image and starts the container.
+4. **Container Manager → Project → Create**: project name `keeport`, path `/docker/keeport`, choose the existing `docker-compose.yml`, then **Next → Done**. Container Manager downloads the image and starts the container.
 5. **Container Manager → Container → keeport → Log**: look for the line with `setup token`.
 
 With a Docker volume, use the backup command from [Backup & restore](#-backup--restore) instead of Hyper Backup.
@@ -215,10 +215,10 @@ KEEPORT_DATA=/share/Container/keeport-data
 KEEPORT_HTTP_HOST_PORT=8090
 ```
 
-Build and start:
+Download the image and start:
 
 ```bash
-docker compose up -d --build
+docker compose up -d
 docker compose logs keeport | grep -i "setup token"
 ```
 
@@ -254,10 +254,10 @@ Add `Container/keeport-data` to a **Hybrid Backup Sync** job. For a fully consis
 For a home server or VPS with Docker Engine and the Compose v2 plugin.
 
 ```bash
-git clone --branch v0.27.5 https://github.com/madcoda9000/KeePort.git
-cd KeePort
-cp .env.example .env
-docker compose up -d --build
+mkdir keeport && cd keeport
+curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.27.5/docker-compose.yml
+curl -fsSL https://raw.githubusercontent.com/madcoda9000/KeePort/v0.27.5/.env.example -o .env
+docker compose up -d
 docker compose logs keeport | grep -i "setup token"
 ```
 
@@ -529,9 +529,12 @@ On QNAP, prefix the command with `BASE_DIR=/share/Container`. The script:
 2. Reads `KEEPORT_DATA` from your `.env` and warns if your data is in a Docker volume ([why that matters](#move-data-from-the-docker-volume-to-a-folder)).
 3. Stops KeePort and backs up the data to `keeport-backups/keeport-data-v<old>-<time>.tgz`.
 4. Moves the old version to `keeport-old-v<old>-<time>`, unpacks the new release as `keeport`, and keeps your `.env` and data.
-5. Rebuilds and starts KeePort and waits until it reports healthy. **If the build fails or the container does not become healthy, it restores the previous version automatically.**
+5. Downloads the image of the new release and starts KeePort, then waits until it reports healthy. If the image cannot be downloaded, it builds it from the source code instead (or always, with `BUILD=1`). **If the start fails or the container does not become healthy, it restores the previous version automatically** — with its previous image, so nothing has to be built or downloaded for that.
 
-It never deletes anything — it prints the cleanup commands at the end. Set `YES=1` to skip the confirmation prompt, e.g. in a scheduled task (for a password manager, updating by hand after reading the changelog is the safer habit).
+It never deletes anything — it prints the cleanup commands at the end. If `.env` contains `KEEPORT_VERSION`, the script warns you: that line keeps the image at one version.
+
+> [!NOTE]
+> **Updating from 0.27.x to 0.28 or later:** the script of your current version still builds the image of the new release itself, once. From the next update on, it downloads the ready-made image. Set `YES=1` to skip the confirmation prompt, e.g. in a scheduled task (for a password manager, updating by hand after reading the changelog is the safer habit).
 
 <details>
 <summary><b>Synology / QNAP — by hand</b></summary>
@@ -543,20 +546,42 @@ curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.27.5.tar.gz 
 mv KeePort-0.27.5 keeport
 cp keeport-old/.env keeport/
 cd keeport
-sudo docker compose up -d --build # QNAP: without sudo
+sudo docker compose up -d         # QNAP: without sudo
 ```
 
-Delete `keeport-old` once everything works. If you installed via Container Manager without SSH, upload the new release folder the same way and rebuild the project.
+Delete `keeport-old` once everything works. If you installed via Container Manager without SSH, upload the new release folder the same way and start the project again.
 </details>
 
 **Linux server:**
 
 ```bash
-cd KeePort
-git fetch --tags
-git checkout v0.27.5
-docker compose up -d --build
+cd keeport
+curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.27.5/docker-compose.yml   # .env stays
+docker compose up -d
 ```
+
+If you cloned the repository and build yourself: `git fetch --tags && git checkout v0.27.5 && docker compose up -d --build`.
+
+## 📦 The image
+
+Each release is published as a ready-made image for `linux/amd64` and `linux/arm64`, built on GitHub from the release tag:
+
+| Registry | Image | Note |
+|---|---|---|
+| GitHub (default) | `ghcr.io/madcoda9000/keeport` | no download limits |
+| Docker Hub | `docker.io/madcoda9000/keeport` | also found by the Synology Container Manager registry search |
+
+Tags: the exact version (`0.28.0`), the newest patch of a minor version (`0.28`) and `latest`. `docker-compose.yml` names the exact version of its release, so an update never happens by accident. To use Docker Hub, set `KEEPORT_IMAGE=docker.io/madcoda9000/keeport` in `.env`.
+
+**Verify an image.** GitHub keeps a signed record of the commit and workflow each image was built from. With the [GitHub CLI](https://cli.github.com/):
+
+```bash
+gh attestation verify oci://ghcr.io/madcoda9000/keeport:0.27.5 -R madcoda9000/KeePort
+```
+
+The digest is the same on both registries, so the check also covers the Docker Hub image.
+
+**Build it yourself.** With the full source code (release archive or `git clone`), `docker compose up -d --build` builds the image from the `Dockerfile` instead of downloading it; the update script does the same with `BUILD=1`.
 
 ## 💾 Backup & restore
 

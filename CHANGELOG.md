@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.28.0] - 2026-11-29
+
+### Added
+
+- **Ready-made Docker image for every release**, for `linux/amd64` and `linux/arm64` (for example a Raspberry Pi or an ARM-based NAS): `ghcr.io/madcoda9000/keeport` on GitHub and `madcoda9000/keeport` on Docker Hub, with the tags `0.28.0`, `0.28` and `latest`. Installing no longer needs the source code or a build on the NAS — two files and `docker compose up -d` are enough (see the README).
+  - Built on GitHub from the release tag after the tests and lint passed; afterwards the published image is started on an amd64 and an arm64 machine and must report healthy. A provenance attestation records the commit and workflow, and `gh attestation verify oci://ghcr.io/madcoda9000/keeport:0.28.0 -R madcoda9000/KeePort` checks it; BuildKit provenance and an SBOM are attached to the image.
+  - `KEEPORT_IMAGE` in `.env` switches to Docker Hub.
+  - Deployment guide: new section **The image**.
+- Dependabot proposes updates for the GitHub Actions of the release workflow; they are pinned to commit SHAs.
+
+### Changed
+
+- `docker-compose.yml` starts the image of its release (`ghcr.io/madcoda9000/keeport:<version>`) instead of building `keeport:latest`; `docker compose up -d --build` still builds it from the source code.
+- Update script: downloads the image of the new release instead of building it, and builds only if the download fails or `BUILD=1` is set. A rollback starts the previous image without building. It warns if `KEEPORT_VERSION` in `.env` pins the image to one version. The update from 0.27.x to 0.28.0 still builds once, because it runs the script of the installed version.
+- `Dockerfile`: the frontends and the backend are compiled on the build machine for the target architecture (cross-build), and the last stage only copies files, so no emulation is needed. The `keeport` user (UID/GID 1000), `/data` and `keeport-admin` are unchanged. The image carries OCI labels (source, version, revision, license).
+- README, deployment guide and security policy describe the image; the Docker badge shows the image version.
+
 ## [0.27.5] - 2026-11-28
 
 ### Added
@@ -651,6 +668,7 @@ First beta release.
 - Login and setup share a configurable per-IP rate limit; session checks and sign-out are exempt. WebDAV has a separate configurable limit applied before authentication.
 - Admin accounts can only sign in to the Admin console; Vault and WebDAV require a separate user account. Admin sessions are scoped to the Admin API, so existing admins need to sign in again after updating.
 
+[0.28.0]: https://github.com/madcoda9000/KeePort/compare/v0.27.5...v0.28.0
 [0.27.5]: https://github.com/madcoda9000/KeePort/compare/v0.27.4...v0.27.5
 [0.27.4]: https://github.com/madcoda9000/KeePort/compare/v0.27.3...v0.27.4
 [0.27.3]: https://github.com/madcoda9000/KeePort/compare/v0.27.2...v0.27.3

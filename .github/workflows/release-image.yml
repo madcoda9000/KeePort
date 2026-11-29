@@ -1,0 +1,187 @@
+# Builds the KeePort image for amd64 and arm64 and publishes it to GHCR and Docker Hub for every release tag.
+# A manual run (Actions -> Release image -> Run workflow) only tests and builds; it never pushes.
+name: Release image
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+
+# Nothing by default; each job asks for exactly what it needs.
+permissions: {}
+
+concurrency:
+  group: release-image-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  GHCR_IMAGE: ghcr.io/madcoda9000/keeport
+  DOCKERHUB_IMAGE: docker.io/${{ vars.DOCKERHUB_USERNAME }}/keeport
+
+jobs:
+  test:
+    name: Tests and lint
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: Backend tests
+        run: dotnet test --configuration Release
+
+      - name: Install frontend dependencies (lock files only)
+        run: |
+          (cd web/vault && npm ci)
+          (cd web/admin && npm ci)
+
+      - name: Frontend tests
+        run: node --test web/vault/src/lib/*.test.mjs web/shared/*.test.mjs web/shared/i18n/*.test.mjs
+
+      - name: Lint
+        run: |
+          (cd web/vault && npm run lint)
+          (cd web/admin && npm run lint)
+
+  image:
+    name: Build and publish image
+    needs: test
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    env:
+      PUSH: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # No QEMU needed: every RUN step of the Dockerfile runs on the runner's own platform (cross-build).
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Sign in to GHCR
+        if: env.PUSH == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Sign in to Docker Hub
+        if: env.PUSH == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # v0.28.0 -> 0.28.0, 0.28 and latest. No "0" tag while KeePort is in beta.
+      - name: Tags and labels
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: |
+            ${{ env.GHCR_IMAGE }}
+            ${{ env.DOCKERHUB_IMAGE }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
+            type=sha,enable=${{ !startsWith(github.ref, 'refs/tags/v') }}
+          labels: |
+            org.opencontainers.image.title=KeePort
+            org.opencontainers.image.description=Self-hosted web vault and WebDAV sync server for KeePass files
+            org.opencontainers.image.documentation=https://github.com/madcoda9000/KeePort/wiki
+            org.opencontainers.image.licenses=MIT
+
+      - name: Build and push
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: ${{ env.PUSH == 'true' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            VERSION=${{ steps.meta.outputs.version }}
+            REVISION=${{ github.sha }}
+          provenance: mode=max
+          sbom: true
+
+      # Stored by GitHub for the image digest, which is the same on GHCR and Docker Hub:
+      #   gh attestation verify oci://ghcr.io/madcoda9000/keeport:<version> -R madcoda9000/KeePort
+      - name: Attest build provenance
+        if: env.PUSH == 'true'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.GHCR_IMAGE }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+
+      - name: Summary
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          {
+            echo "### KeePort image"
+            echo
+            echo "Pushed: $PUSH"
+            echo
+            echo "Digest: \`$DIGEST\`"
+            echo
+            echo '```'
+            echo "$TAGS"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  smoke:
+    name: Start the published image (${{ matrix.arch }})
+    needs: image
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    # Reading GHCR works before the package is switched to public after the very first release.
+    permissions:
+      packages: read
+    steps:
+      - name: Pull from both registries and wait until healthy
+        env:
+          VERSION: ${{ github.ref_name }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          tag="${VERSION#v}"
+          for image in "$GHCR_IMAGE:$tag" "$DOCKERHUB_IMAGE:$tag"; do
+            docker pull "$image"
+            docker run -d --name smoke --tmpfs /data:uid=1000,gid=1000,mode=0750 "$image"
+            status=starting
+            for _ in $(seq 1 40); do
+              status="$(docker inspect -f '{{.State.Health.Status}}' smoke)"
+              [ "$status" = healthy ] && break
+              sleep 3
+            done
+            echo "$image ($(docker image inspect -f '{{.Architecture}}' "$image")): $status"
+            [ "$status" = healthy ] || { docker logs smoke; exit 1; }
+            docker rm -f smoke >/dev/null
+          done

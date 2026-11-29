@@ -30,7 +30,7 @@ Please give the fix time to ship before you disclose details elsewhere.
 
 ## Scope
 
-In scope is everything in this repository: the server (REST API, WebDAV, admin console), the web vault, the Docker image and the scripts in `scripts/`.
+In scope is everything in this repository: the server (REST API, WebDAV, admin console), the web vault, the `Dockerfile`, the images published on GHCR and Docker Hub (`ghcr.io/madcoda9000/keeport`, `madcoda9000/keeport`), the release workflow in `.github/workflows` and the scripts in `scripts/`.
 
 Out of scope:
 

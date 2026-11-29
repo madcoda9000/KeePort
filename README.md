@@ -8,7 +8,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
 [![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](https://react.dev/)
-[![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)](#-quickstart)
+[![Docker image](https://img.shields.io/docker/v/madcoda9000/keeport?sort=semver&label=image&logo=docker&logoColor=white&color=2496ED)](#-quickstart)
 [![KDBX 3.1 / 4](https://img.shields.io/badge/KDBX-3.1%20%2F%204-6c757d)](#-compatibility)
 
 [Quickstart](#-quickstart) · [Features](#-features) · [Screenshots](#-screenshots) · [How it works](#-how-it-works) · [📖 User manual](https://github.com/madcoda9000/KeePort/wiki) · [Deployment guide](docs/DEPLOYMENT.md) · [Changelog](CHANGELOG.md)
@@ -140,19 +140,36 @@ KeePass files are great: open format, strong encryption, dozens of apps. Keeping
 > [!TIP]
 > **Running a Synology or QNAP NAS?** Follow the step-by-step guides for [Synology DSM](docs/DEPLOYMENT.md#-synology-dsm) and [QNAP](docs/DEPLOYMENT.md#-qnap-qts--quts-hero), including HTTPS with the NAS's built-in reverse proxy and backups.
 
-**Requirements:** Docker with Compose v2.
+**Requirements:** Docker with Compose v2, on `amd64` or `arm64` (for example a Raspberry Pi 4/5 or an ARM-based NAS).
 
 ```bash
-# Check out the latest release (not the development branch)
-git clone --branch v0.27.5 https://github.com/madcoda9000/KeePort.git
-cd KeePort
+mkdir keeport && cd keeport
 
-cp .env.example .env
-docker compose up -d --build
+# Two files of the latest release - the ready-made image is downloaded from GitHub
+curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.28.0/docker-compose.yml
+curl -fsSL https://raw.githubusercontent.com/madcoda9000/KeePort/v0.28.0/.env.example -o .env
+docker compose up -d
 
 # One-time token for creating the first administrator
 docker compose logs keeport | grep -i "setup token"
 ```
+
+The image is published for every release on GitHub (`ghcr.io/madcoda9000/keeport`) and [Docker Hub](https://hub.docker.com/r/madcoda9000/keeport) (`madcoda9000/keeport`), with the tags `0.28.0`, `0.28` and `latest`. To use Docker Hub, set `KEEPORT_IMAGE=docker.io/madcoda9000/keeport` in `.env`. Every image carries a signed record of the commit it was built from:
+
+```bash
+gh attestation verify oci://ghcr.io/madcoda9000/keeport:0.28.0 -R madcoda9000/KeePort
+```
+
+<details>
+<summary><b>Prefer to build the image yourself?</b></summary>
+
+```bash
+git clone --branch v0.28.0 https://github.com/madcoda9000/KeePort.git
+cd KeePort
+cp .env.example .env
+docker compose up -d --build
+```
+</details>
 
 | What | Where |
 |---|---|
@@ -173,11 +190,13 @@ Open the admin console with **`https://`**. Your browser warns once about the se
 ### Updating to a new release
 
 ```bash
-cd KeePort
-git fetch --tags
-git checkout v0.27.5          # the release you want, see the Releases page
-docker compose up -d --build
+cd keeport
+# Replace docker-compose.yml with the one of the release you want (see the Releases page); .env stays
+curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.28.0/docker-compose.yml
+docker compose up -d
 ```
+
+If you build it yourself: `git fetch --tags && git checkout v0.28.0 && docker compose up -d --build`.
 
 On a NAS, the update script does all of this for you, including a backup and an automatic rollback: `sudo bash keeport/scripts/keeport-update.sh` ([details](docs/DEPLOYMENT.md#-updating)).
 

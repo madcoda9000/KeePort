@@ -9,9 +9,11 @@
 #   YES=1                      no confirmation prompt (e.g. for a scheduled task)
 #   FORCE=1                    install even if the version is already running
 #   HEALTH_TIMEOUT=300         seconds to wait for the container to become healthy
+#   BUILD=1                    build the image from the source code instead of downloading the ready-made one
 #
 # What it does: backs up the data, puts the new release next to the old one, keeps your .env and data,
-# rebuilds and starts KeePort, and restores the previous version automatically if the update fails.
+# downloads the ready-made image (since 0.28; it builds the image itself if the download fails or BUILD=1 is set),
+# starts KeePort, and restores the previous version automatically if the update fails.
 # It never deletes anything; cleanup commands are printed at the end.
 set -euo pipefail
 
@@ -128,6 +130,10 @@ info "Moving the previous version to $OLD_DIR"
 mv "$APP_DIR" "$OLD_DIR"
 mv "$NEW_SRC" "$APP_DIR"
 cp -p "$OLD_DIR/.env" "$APP_DIR/.env"
+PINNED="$(sed -nE 's/^[[:space:]]*KEEPORT_VERSION=(.*)$/\1/p' "$APP_DIR/.env" | tail -1 | tr -d "\"' \r")"
+if [ -n "$PINNED" ] && [ "v${PINNED#v}" != "$TARGET" ]; then
+  warn "KEEPORT_VERSION=$PINNED in .env keeps the image at that version. Remove the line to run $TARGET."
+fi
 # Removed in 0.2.1; a wrong value made the admin console unreachable.
 sed -i '/^[#[:space:]]*KEEPORT_ADMIN_PORT=/d' "$APP_DIR/.env"
 if [ -n "$DATA_INSIDE_APP" ]; then
@@ -145,13 +151,24 @@ rollback() {
   fi
   mv "$APP_DIR" "$BASE_DIR/$APP_NAME-failed-$TARGET-$STAMP"
   mv "$OLD_DIR" "$APP_DIR"
-  compose "$APP_DIR" up -d --build || warn "The previous version does not start either - check the logs."
+  # The previous image is still on this machine, so nothing needs to be built or downloaded.
+  compose "$APP_DIR" up -d || compose "$APP_DIR" up -d --build \
+    || warn "The previous version does not start either - check the logs."
   die "Update to $TARGET failed. v$CURRENT is running again. Data backup: $BACKUP_FILE"
 }
 
-# --- Build, start, check health -----------------------------------------------
-info "Building and starting $TARGET (this takes a few minutes)"
-compose "$APP_DIR" up -d --build || rollback "Build or start failed"
+# --- Download or build, start, check health ------------------------------------
+if [ "${BUILD:-0}" = "1" ]; then
+  info "Building $TARGET from the source code (BUILD=1, this takes a few minutes)"
+  compose "$APP_DIR" build || rollback "Build failed"
+elif compose "$APP_DIR" pull "$CONTAINER"; then
+  info "Downloaded the image of $TARGET"
+else
+  warn "The image could not be downloaded - building $TARGET from the source code instead (this takes a few minutes)"
+  compose "$APP_DIR" build || rollback "Build failed"
+fi
+info "Starting $TARGET"
+compose "$APP_DIR" up -d || rollback "Start failed"
 
 info "Waiting for KeePort to become ready (up to ${HEALTH_TIMEOUT}s)"
 status="unknown"
