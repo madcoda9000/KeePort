@@ -284,7 +284,7 @@ Sign-in and WebDAV rate limits are changed at runtime in **Admin → Settings**.
 
 ## 🛠️ Development
 
-Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (pinned in `global.json`) and Node.js 22.
+Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (pinned in `global.json`) and Node.js 22 or later; the unit tests (`node --test`) need Node.js 26.
 
 ```bash
 # Backend with a local data directory (the default /data is meant for the container)

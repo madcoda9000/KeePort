@@ -16,7 +16,7 @@ For anything bigger than a small fix, please open an issue first and describe wh
 
 ## Development setup
 
-You need the **.NET 10 SDK** (pinned in `global.json`) and **Node.js 22**. The commands for the backend, the frontend dev servers, tests and lint are in the section *Development* of the [README](README.md).
+You need the **.NET 10 SDK** (pinned in `global.json`) and **Node.js 26** (building works with Node.js 22, the unit tests need 26). The commands for the backend, the frontend dev servers, tests and lint are in the section *Development* of the [README](README.md).
 
 Project layout:
 

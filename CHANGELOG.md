@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Update script: downloads the image of the new release instead of building it, and builds only if the download fails or `BUILD=1` is set. A rollback starts the previous image without building. It warns if `KEEPORT_VERSION` in `.env` pins the image to one version. The update from 0.27.x to 0.28.0 still builds once, because it runs the script of the installed version.
 - `Dockerfile`: the frontends and the backend are compiled on the build machine for the target architecture (cross-build), and the last stage only copies files, so no emulation is needed. The `keeport` user (UID/GID 1000), `/data` and `keeport-admin` are unchanged. The image carries OCI labels (source, version, revision, license).
 - README, deployment guide and security policy describe the image; the Docker badge shows the image version.
+- README and CONTRIBUTING: the unit tests (`node --test`) need Node.js 26, because they import TypeScript files and CommonJS named exports directly; building the frontends still works with Node.js 22.
 
 ## [0.27.5] - 2026-11-28
 
