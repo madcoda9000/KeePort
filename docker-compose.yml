@@ -2,7 +2,7 @@ services:
   keeport:
     # The ready-made image of this release. "docker compose up -d" downloads it; "docker compose up -d --build"
     # builds it from this folder instead (needs the full source code). KEEPORT_IMAGE switches to Docker Hub.
-    image: ${KEEPORT_IMAGE:-ghcr.io/madcoda9000/keeport}:${KEEPORT_VERSION:-0.28.1}
+    image: ${KEEPORT_IMAGE:-ghcr.io/madcoda9000/keeport}:${KEEPORT_VERSION:-0.29.0}
     build: .
     container_name: keeport
     restart: unless-stopped
@@ -18,6 +18,8 @@ services:
       KeePort__AdminTlsHosts: ${KEEPORT_ADMIN_TLS_HOSTS:-}
       # Lets users store a website's icon in a vault entry; KeePort then fetches it from the public site once.
       KeePort__FaviconDownload: ${KEEPORT_FAVICON_DOWNLOAD:-true}
+      # Asks GitHub every 12 hours whether a new KeePort version is out; false turns the check off for good.
+      KeePort__UpdateCheck: ${KEEPORT_UPDATE_CHECK:-true}
       # Passkeys: normally the domain the page is opened with; set these only if that does not work behind your proxy.
       KeePort__PasskeyRpId: ${KEEPORT_PASSKEY_RP_ID:-}
       KeePort__PasskeyOrigins: ${KEEPORT_PASSKEY_ORIGINS:-}

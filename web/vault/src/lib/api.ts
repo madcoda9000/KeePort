@@ -1,5 +1,6 @@
 import { translateServerMessage } from '@shared/i18n/messages/server-errors';
 import { createMfaApi, isMfaChallenge, type MfaChallenge } from '@shared/two-factor-api';
+import type { AvailableUpdate } from '@shared/update-notice';
 /** One sign-in attempt on the user's own account. */
 export interface SignIn {
   occurredAt: string;
@@ -278,6 +279,13 @@ export const api = {
    */
   async updateSettings(payload: { autoLockMinutes?: number; showFavicons?: boolean; clipboardClearSeconds?: number; checkBreaches?: boolean; expiryWarningDays?: number }) {
     return request<User>('/api/auth/settings', { method: 'PUT', body: JSON.stringify(payload) });
+  },
+  /**
+   * Asks whether a newer KeePort version is out; null when there is none or the administrator turned the notice off.
+   * @param signal - Cancels the request.
+   */
+  async getUpdate(signal?: AbortSignal): Promise<AvailableUpdate | null> {
+    return (await request<AvailableUpdate | undefined>('/api/vault/update', { signal })) ?? null;
   },
   /**
    * Asks the server to download a website's icon, for storing it in a vault entry. Only the host name is sent.

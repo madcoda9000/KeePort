@@ -85,6 +85,8 @@ export interface EmailSettings {
   warnCertificate: boolean;
   warnStorage: boolean;
   warnDiskSpace: boolean;
+  /** E-mail administrators once per new KeePort version. */
+  warnUpdate: boolean;
   /** How many days sent and given-up e-mails stay in the e-mail log (1–365); on save undefined keeps the stored value. */
   logRetentionDays?: number;
 }
@@ -222,6 +224,34 @@ export interface VaultVersions {
 }
 
 /** How many earlier versions are kept per vault, for how many days, and the space they use. */
+/** The check for new KeePort versions as the admin console shows it. */
+export interface UpdateInfo {
+  /** The running version. */
+  current: string;
+  /** The newest version when it is newer than the running one, otherwise null. */
+  latest: string | null;
+  /** How many releases are newer than the running one. */
+  newerCount: number;
+  /** Whether one of the newer releases fixes security problems. */
+  security: boolean;
+  /** When the newest release was published. */
+  publishedAt: string | null;
+  /** The release page of the newest version. */
+  releaseUrl: string | null;
+  /** When the release list was last read successfully. */
+  checkedAt: string | null;
+  /** When the last check was tried. */
+  lastAttemptAt: string | null;
+  /** Why the last check failed, or null when it worked. */
+  lastError: string | null;
+  /** Whether the check is turned on. */
+  enabled: boolean;
+  /** Whether KEEPORT_UPDATE_CHECK=false turned the check off on the server. */
+  lockedByServer: boolean;
+  /** Whether vault users see the notice too. */
+  showInVault: boolean;
+}
+
 export interface VersionSettings {
   maxCount: number;
   maxDays: number;
@@ -636,6 +666,24 @@ export const api = {
    */
   async restoreVersion(id: string, revision: number) {
     return request<AdminFile>(`/api/admin/files/${encodeURIComponent(id)}/versions/${revision}/restore`, { method: 'POST' });
+  },
+  /**
+   * Reads the state and settings of the check for new KeePort versions.
+   * @param signal - Cancels the request.
+   */
+  async getUpdate(signal?: AbortSignal) {
+    return request<UpdateInfo>('/api/admin/update', { signal });
+  },
+  /**
+   * Turns the update check and the notice in the web vault on or off.
+   * @param settings - The new switches.
+   */
+  async updateUpdateSettings(settings: { enabled: boolean; showInVault: boolean }) {
+    return request<UpdateInfo>('/api/admin/update/settings', { method: 'PUT', body: JSON.stringify(settings) });
+  },
+  /** Looks for a new version right away; the server allows this once a minute. */
+  async checkForUpdates() {
+    return request<UpdateInfo>('/api/admin/update/check', { method: 'POST' });
   },
   /** Reads how many versions are kept and how much space they use. */
   async getVersionSettings(signal?: AbortSignal) {

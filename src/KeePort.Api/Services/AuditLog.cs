@@ -46,6 +46,7 @@ public static class AuditActions
     public const string EmailVerified = nameof(EmailVerified);
     public const string AuditRetentionChanged = nameof(AuditRetentionChanged);
     public const string VersionSettingsChanged = nameof(VersionSettingsChanged);
+    public const string UpdateSettingsChanged = nameof(UpdateSettingsChanged);
     public const string MfaEnabled = nameof(MfaEnabled);
     public const string MfaDisabled = nameof(MfaDisabled);
     public const string MfaRecoveryCodesCreated = nameof(MfaRecoveryCodesCreated);
@@ -74,7 +75,7 @@ public static class AuditActions
         new(VaultPermissionsChanged, "vault"), new(VaultSaved, "vault"), new(VaultConflictCopy, "vault"), new(VaultDownloaded, "vault"),
         new(VaultVersionRestored, "vault"),
         new(AppPasswordCreated, "webdav"), new(AppPasswordRevoked, "webdav"),
-        new(RateLimitsChanged, "settings"), new(AuditRetentionChanged, "settings"), new(VersionSettingsChanged, "settings"),
+        new(RateLimitsChanged, "settings"), new(AuditRetentionChanged, "settings"), new(VersionSettingsChanged, "settings"), new(UpdateSettingsChanged, "settings"),
         new(EmailSettingsChanged, "settings"), new(TestEmailSent, "settings"), new(MfaSettingsChanged, "settings"),
         new(ShareCreated, "share"), new(ShareSent, "share"), new(ShareViewed, "share"), new(ShareRevoked, "share"), new(ShareSettingsChanged, "share")
     ];

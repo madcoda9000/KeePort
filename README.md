@@ -23,7 +23,7 @@
 </div>
 
 > [!NOTE]
-> KeePort is in **beta** (`v0.28.1`). Keep regular backups of your `.kdbx` files and of the `/data` volume.
+> KeePort is in **beta** (`v0.29.0`). Keep regular backups of your `.kdbx` files and of the `/data` volume.
 >
 > The **[user manual](https://github.com/madcoda9000/KeePort/wiki)** in the wiki explains every page of the admin console and the web vault step by step.
 
@@ -57,6 +57,7 @@ KeePass files are great: open format, strong encryption, dozens of apps. Keeping
 | 🛡️ **No silent overwrites** | Every write is checked against the version the client last saw. Stale saves are kept as admin-only conflict copies. |
 | ⏪ **Vault versions** | Every save keeps the previous state on the server; administrators can download or restore any of the last 30 versions (configurable) with one click. |
 | 🧰 **Admin console** | A dashboard with status, storage, sign-ins and sync activity; manage vault files, users, permissions, WebDAV app passwords and rate limits; inspect WebDAV request logs. |
+| 🔔 **Update notice** | When a new KeePort version is out, administrators see it after signing in — with the release notes link and the update command — and get one e-mail per version; web vault users see a short hint. Releases with security fixes are highlighted. KeePort asks GitHub's release list twice a day; turn it off in **Admin → Settings → Updates** or with `KEEPORT_UPDATE_CHECK=false`. |
 | 🔐 **Passkeys & two-factor sign-in** | Sign in with a passkey (fingerprint, face, PIN or security key) without a password, or add codes from an authenticator app (with QR code) or by e-mail, plus recovery codes; administrators can require it for admins or users and reset it for a lost phone. WebDAV app passwords keep working. |
 | ✉️ **E-mail** | Optional SMTP: invite users so they choose their own password, “Forgot password?” links, confirmed addresses, security notifications and warnings for administrators — in English, German or French. |
 | 📜 **Audit log** | Who signed in and who changed users, vaults, permissions and settings — with colour-coded action tags, filters, CSV export and configurable retention. Users see their own recent sign-ins. |
@@ -146,25 +147,25 @@ KeePass files are great: open format, strong encryption, dozens of apps. Keeping
 mkdir keeport && cd keeport
 
 # Two files of the latest release - the ready-made image is downloaded from GitHub
-curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.28.1/docker-compose.yml
-curl -fsSL https://raw.githubusercontent.com/madcoda9000/KeePort/v0.28.1/.env.example -o .env
+curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.29.0/docker-compose.yml
+curl -fsSL https://raw.githubusercontent.com/madcoda9000/KeePort/v0.29.0/.env.example -o .env
 docker compose up -d
 
 # One-time token for creating the first administrator
 docker compose logs keeport | grep -i "setup token"
 ```
 
-The image is published for every release on GitHub (`ghcr.io/madcoda9000/keeport`) and [Docker Hub](https://hub.docker.com/r/madcoda9000/keeport) (`madcoda9000/keeport`), with the tags `0.28.1`, `0.28` and `latest`. To use Docker Hub, set `KEEPORT_IMAGE=docker.io/madcoda9000/keeport` in `.env`. Every image carries a signed record of the commit it was built from:
+The image is published for every release on GitHub (`ghcr.io/madcoda9000/keeport`) and [Docker Hub](https://hub.docker.com/r/madcoda9000/keeport) (`madcoda9000/keeport`), with the tags `0.29.0`, `0.29` and `latest`. To use Docker Hub, set `KEEPORT_IMAGE=docker.io/madcoda9000/keeport` in `.env`. Every image carries a signed record of the commit it was built from:
 
 ```bash
-gh attestation verify oci://ghcr.io/madcoda9000/keeport:0.28.1 -R madcoda9000/KeePort
+gh attestation verify oci://ghcr.io/madcoda9000/keeport:0.29.0 -R madcoda9000/KeePort
 ```
 
 <details>
 <summary><b>Prefer to build the image yourself?</b></summary>
 
 ```bash
-git clone --branch v0.28.1 https://github.com/madcoda9000/KeePort.git
+git clone --branch v0.29.0 https://github.com/madcoda9000/KeePort.git
 cd KeePort
 cp .env.example .env
 docker compose up -d --build
@@ -194,11 +195,11 @@ Open the admin console with **`https://`**. Your browser warns once about the se
 ```bash
 cd keeport
 # Replace docker-compose.yml with the one of the release you want (see the Releases page); .env stays
-curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.28.1/docker-compose.yml
+curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.29.0/docker-compose.yml
 docker compose up -d
 ```
 
-If you build it yourself: `git fetch --tags && git checkout v0.28.1 && docker compose up -d --build`.
+If you build it yourself: `git fetch --tags && git checkout v0.29.0 && docker compose up -d --build`.
 
 On a NAS, the update script does all of this for you, including a backup and an automatic rollback: `sudo bash keeport/scripts/keeport-update.sh` ([details](docs/DEPLOYMENT.md#-updating)).
 
@@ -261,7 +262,7 @@ Setup instructions per client are in the [deployment guide](docs/DEPLOYMENT.md#-
 - **Explicit proxy trust:** client addresses from `X-Forwarded-For` are only accepted from reverse proxies you list; catch-all entries are refused.
 - **Admin isolation:** admin endpoints only answer on the admin port, which is served over HTTPS with a self-signed certificate created on first start.
 - **Privacy-aware logging:** WebDAV logs record method, path, status and headers such as `If-Match`; the audit log records who did what to which user, vault or setting — never passwords, tokens or file contents.
-- **Outside contact only on request:** website icons and the breach check are off until a user turns them on. Icon downloads by the server reach public HTTPS sites only — addresses in your network, loopback and reserved ranges are refused, also after redirects — and can be turned off with `KEEPORT_FAVICON_DOWNLOAD=false`.
+- **Outside contact only on request:** website icons and the breach check are off until a user turns them on. The one automatic contact is the update check: twice a day the server asks `api.github.com` for KeePort's release list — GitHub sees the server's IP address, not the version, users or vaults — and administrators can turn it off (`KEEPORT_UPDATE_CHECK=false` turns it off for good). Icon downloads by the server reach public HTTPS sites only — addresses in your network, loopback and reserved ranges are refused, also after redirects — and can be turned off with `KEEPORT_FAVICON_DOWNLOAD=false`.
 - **Browser hardening:** a strict Content-Security-Policy, copied secrets cleared from the clipboard after 30 seconds (configurable) and when the vault locks, and auto-lock when the tab stays in the background.
 
 Use HTTPS (for example behind a reverse proxy) before exposing the web vault or WebDAV beyond your LAN. The [deployment guide](docs/DEPLOYMENT.md) covers HTTPS with the Synology and QNAP reverse proxies as well as Caddy and nginx.
@@ -281,6 +282,7 @@ Copy `.env.example` to `.env` and adjust as needed:
 | `KEEPORT_COOKIE_SECURE` | `false` | Set to `true` when KeePort is served over HTTPS. |
 | `KEEPORT_TRUSTED_PROXIES` | *(empty)* | `gateway` for a reverse proxy on the same host (NAS proxy, Caddy, nginx), or the proxy's IP/network, so KeePort sees each device's own address ([details](docs/DEPLOYMENT.md#-trust-your-reverse-proxy)). |
 | `KEEPORT_FAVICON_DOWNLOAD` | `true` | Allow "Save website icon": the server fetches a site's icon once (public HTTPS sites only). |
+| `KEEPORT_UPDATE_CHECK` | `true` | Look for new KeePort versions on GitHub twice a day and show a notice; `false` turns it off for good. |
 
 Sign-in and WebDAV rate limits are changed at runtime in **Admin → Settings**. Everything else — NAS setup, backups, reverse proxy examples, troubleshooting — is in the [deployment guide](docs/DEPLOYMENT.md).
 

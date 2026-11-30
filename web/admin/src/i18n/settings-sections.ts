@@ -9,6 +9,7 @@ export default defineMessages({
     sharing: 'Sharing secrets',
     rateLimits: 'Rate limits',
     versions: 'Vault versions',
+    updates: 'Updates',
     audit: 'Audit log',
     storage: 'Data storage'
   },
@@ -19,6 +20,7 @@ export default defineMessages({
     sharing: 'Secrets teilen',
     rateLimits: 'Anfragelimits',
     versions: 'Tresor-Versionen',
+    updates: 'Updates',
     audit: 'Audit-Log',
     storage: 'Datenspeicher'
   },
@@ -29,6 +31,7 @@ export default defineMessages({
     sharing: 'Partage de secrets',
     rateLimits: 'Limites de requêtes',
     versions: 'Versions des coffres-forts',
+    updates: 'Mises à jour',
     audit: 'Journal d’audit',
     storage: 'Stockage des données'
   }

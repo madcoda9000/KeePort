@@ -19,6 +19,7 @@ namespace KeePort.Api.Services;
 /// <param name="WarnStorage">Warn admins when the data is not in a host folder.</param>
 /// <param name="WarnDiskSpace">Warn admins about low disk space.</param>
 /// <param name="LogRetentionDays">How many days sent and given-up e-mails stay in the log; null for settings saved before 0.23.</param>
+/// <param name="WarnUpdate">E-mail admins once per new KeePort version; on for settings saved before 0.29.</param>
 public sealed record StoredEmailSettings(
     string? Host,
     int Port,
@@ -32,7 +33,8 @@ public sealed record StoredEmailSettings(
     bool WarnCertificate,
     bool WarnStorage,
     bool WarnDiskSpace,
-    int? LogRetentionDays = null)
+    int? LogRetentionDays = null,
+    bool WarnUpdate = true)
 {
     /// <summary>The log retention used when none was chosen.</summary>
     public const int DefaultLogDays = 30;
@@ -93,7 +95,8 @@ public sealed class EmailSettingsService
     public static EmailSettingsDto ToDto(StoredEmailSettings settings) => new(
         settings.Host, settings.Port, settings.Security, settings.Username, null, settings.ProtectedPassword is not null,
         settings.FromAddress, settings.FromName, settings.PublicUrl,
-        settings.WarnFailedSignIns, settings.WarnCertificate, settings.WarnStorage, settings.WarnDiskSpace, settings.LogDays);
+        settings.WarnFailedSignIns, settings.WarnCertificate, settings.WarnStorage, settings.WarnDiskSpace, settings.LogDays,
+        settings.WarnUpdate);
 
     /// <summary>
     /// Validates and stores new settings; a null password keeps the stored one, an empty one removes it, and a missing log
@@ -141,7 +144,7 @@ public sealed class EmailSettingsService
         var settings = new StoredEmailSettings(host, request.Port, request.Security, Clean(request.Username), protectedPassword,
             from is null ? null : KeePort.Api.Security.EmailAddress.Normalize(from), Clean(request.FromName) ?? "KeePort", publicUrl,
             request.WarnFailedSignIns, request.WarnCertificate, request.WarnStorage, request.WarnDiskSpace,
-            request.LogRetentionDays ?? current.LogDays);
+            request.LogRetentionDays ?? current.LogDays, request.WarnUpdate);
         _db.SetState(StateKey, JsonSerializer.Serialize(settings, Json));
         return null;
     }

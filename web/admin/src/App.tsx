@@ -33,7 +33,8 @@ import {
   ShieldCheckIcon,
   SunIcon,
   UploadIcon,
-  UsersIcon
+  UsersIcon,
+  CircleArrowUpIcon
 } from 'lucide-react';
 import { AdminProfile } from '@/components/admin-profile';
 import { AuthLayout } from '@/components/auth-layout';
@@ -49,6 +50,8 @@ import { AuditLogPanel } from '@/components/audit-log';
 import { AuditSettingsPanel } from '@/components/audit-settings';
 import { VaultVersionsButton } from '@/components/vault-versions';
 import { VersionSettingsPanel } from '@/components/version-settings';
+import { UpdateSettingsPanel } from '@/components/update-settings';
+import { UpdateNotice, useUpdateNotice, type AvailableUpdate } from '@shared/update-notice';
 import { applyAccountLanguage } from '@shared/i18n/language-select';
 import { formatDateTime, formatNumber, translate } from '@shared/i18n/core';
 import { useT } from '@shared/i18n/react';
@@ -861,6 +864,18 @@ function PermissionPanel({
 }
 
 /** Manages the admin session and renders the selected administration view. */
+/**
+ * Asks the server about a newer KeePort version for the notice after sign-in; nothing when the check is off or KeePort
+ * is up to date.
+ * @param signal - Cancels the request.
+ */
+async function loadAdminUpdate(signal: AbortSignal): Promise<AvailableUpdate | null> {
+  const info = await api.getUpdate(signal);
+  return info.latest && info.releaseUrl
+    ? { current: info.current, latest: info.latest, newerCount: info.newerCount, security: info.security, publishedAt: info.publishedAt, releaseUrl: info.releaseUrl }
+    : null;
+}
+
 export default function App() {
   const [ready, setReady] = useState(false);
   const [setupRequired, setSetupRequired] = useState(false);
@@ -873,6 +888,7 @@ export default function App() {
   const [includeDeleted, setIncludeDeleted] = useState(false);
   const [credentials, setCredentials] = useState<WebDavCredential[]>([]);
   const [storage, setStorage] = useState<DataStorage | null>(null);
+  const updateNotice = useUpdateNotice(loadAdminUpdate, user !== null && !user.mfaSetupRequired);
   const usernamesById = useMemo(/** Builds a lookup of account names for credential rows. */ () => new Map(users.map(/**
    * Pairs each account ID with its display username.
    * @param item - One account whose ID is mapped to its username.
@@ -1422,6 +1438,7 @@ export default function App() {
         onProfileUpdate={handleProfileUpdate}
         onSelect={openSection}
         onShowShortcuts={user.keyboardShortcuts !== false ? /** Opens the shortcut overview. */ () => setShowShortcuts(true) : undefined}
+        update={updateNotice.update?.latest ?? null}
       />
       <ShortcutHelp open={showShortcuts} onOpenChange={setShowShortcuts} groups={shortcutGroups} />
       <SidebarInset className="min-w-0">
@@ -1459,6 +1476,7 @@ export default function App() {
               }}
             />
           )}
+          <UpdateNotice variant="admin" update={updateNotice.update} open={updateNotice.showNotice} onDismiss={updateNotice.dismiss} />
           {message && (
             <Alert variant={message.kind === 'error' ? 'destructive' : 'default'}>
               <AlertDescription>{message.text}</AlertDescription>
@@ -1475,6 +1493,7 @@ export default function App() {
                 { id: 'sharing', label: tSettings('sharing'), icon: Share2Icon, content: <SharingSettingsPanel /> },
                 { id: 'rate-limits', label: tSettings('rateLimits'), icon: GaugeIcon, content: <RateLimitSettingsPanel /> },
                 { id: 'versions', label: tSettings('versions'), icon: HistoryIcon, content: <VersionSettingsPanel /> },
+                { id: 'updates', label: tSettings('updates'), icon: CircleArrowUpIcon, content: <UpdateSettingsPanel /> },
                 { id: 'audit', label: tSettings('audit'), icon: ScrollTextIcon, content: <AuditSettingsPanel /> },
                 { id: 'storage', label: tSettings('storage'), icon: HardDriveIcon, content: <DataStoragePanel storage={storage} /> }
               ]}
@@ -1930,13 +1949,15 @@ export default function App() {
  * Shows the admin sections and closes the mobile navigation drawer after selection.
  * @param props - The active section, signed-in administrator, and callbacks for profile updates and section changes.
  */
-function AdminNavigation({ tab, user, onProfileUpdate, onSelect, onShowShortcuts }: {
+function AdminNavigation({ tab, user, onProfileUpdate, onSelect, onShowShortcuts, update }: {
   tab: Tab;
   user: User;
   onProfileUpdate: (user: User) => void;
   onSelect: (tab: Tab) => void;
   /** Opens the shortcut overview; without it the hint is hidden. */
   onShowShortcuts?: () => void;
+  /** The newest version when an update is available, for the dot on the version badge. */
+  update: string | null;
 }) {
   const { setOpenMobile } = useSidebar();
   const t = useT(sidebarText);
@@ -1959,7 +1980,7 @@ function AdminNavigation({ tab, user, onProfileUpdate, onSelect, onShowShortcuts
           </span>
           <div>
             <p className="flex items-center gap-1.5 text-sm font-semibold">
-              KeePort <VersionBadge />
+              KeePort <VersionBadge update={update} />
             </p>
             <p className="text-xs text-muted-foreground">{t('administration')}</p>
           </div>

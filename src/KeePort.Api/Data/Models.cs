@@ -591,6 +591,7 @@ public sealed record AccountTokenRecord(string TokenHash, string UserId, string 
 /// <param name="WarnStorage">Warn admins when the data is not in a host folder.</param>
 /// <param name="WarnDiskSpace">Warn admins when free disk space is low.</param>
 /// <param name="LogRetentionDays">How many days sent and given-up e-mails stay in the log (1–365); null keeps the stored value.</param>
+/// <param name="WarnUpdate">E-mail admins once per new KeePort version.</param>
 public sealed record EmailSettingsDto(
     string? Host,
     int Port,
@@ -605,7 +606,8 @@ public sealed record EmailSettingsDto(
     bool WarnCertificate = true,
     bool WarnStorage = true,
     bool WarnDiskSpace = true,
-    int? LogRetentionDays = null);
+    int? LogRetentionDays = null,
+    bool WarnUpdate = true);
 
 /// <summary>The e-mail settings with the queue state, for the admin console.</summary>
 /// <param name="Settings">The settings without the password.</param>
@@ -714,3 +716,44 @@ public sealed record MfaTotpSetupDto(string Secret, string Uri);
 /// <param name="Status">The new state.</param>
 /// <param name="RecoveryCodes">New recovery codes to show once; empty when the old ones stay valid.</param>
 public sealed record MfaChangeDto(MfaStatusDto Status, IReadOnlyList<string> RecoveryCodes);
+
+/// <summary>The state of the check for new KeePort versions, for the admin console.</summary>
+/// <param name="Current">The running version.</param>
+/// <param name="Latest">The newest version when it is newer than the running one, otherwise null.</param>
+/// <param name="NewerCount">How many releases are newer than the running version.</param>
+/// <param name="Security">Whether one of the newer releases fixes security problems.</param>
+/// <param name="PublishedAt">When the newest release was published.</param>
+/// <param name="ReleaseUrl">The release page of the newest version.</param>
+/// <param name="CheckedAt">When the release list was last read successfully.</param>
+/// <param name="LastAttemptAt">When the last check was tried.</param>
+/// <param name="LastError">Why the last check failed, or null when it worked.</param>
+/// <param name="Enabled">Whether an administrator left the check on.</param>
+/// <param name="LockedByServer">Whether KEEPORT_UPDATE_CHECK=false turned the check off on the server.</param>
+/// <param name="ShowInVault">Whether vault users see the notice too.</param>
+public sealed record UpdateInfoDto(
+    string Current,
+    string? Latest,
+    int NewerCount,
+    bool Security,
+    DateTimeOffset? PublishedAt,
+    string? ReleaseUrl,
+    DateTimeOffset? CheckedAt,
+    DateTimeOffset? LastAttemptAt,
+    string? LastError,
+    bool Enabled,
+    bool LockedByServer,
+    bool ShowInVault);
+
+/// <summary>The administrator's choices for the update check.</summary>
+/// <param name="Enabled">Whether to look for new versions.</param>
+/// <param name="ShowInVault">Whether vault users see the notice too.</param>
+public sealed record UpdateSettingsDto(bool Enabled, bool ShowInVault);
+
+/// <summary>A newer KeePort version, as the web vault shows it.</summary>
+/// <param name="Current">The running version.</param>
+/// <param name="Latest">The newest version.</param>
+/// <param name="NewerCount">How many releases are newer than the running version.</param>
+/// <param name="Security">Whether one of the newer releases fixes security problems.</param>
+/// <param name="PublishedAt">When the newest release was published.</param>
+/// <param name="ReleaseUrl">The release page of the newest version.</param>
+public sealed record VaultUpdateDto(string Current, string Latest, int NewerCount, bool Security, DateTimeOffset? PublishedAt, string ReleaseUrl);

@@ -680,6 +680,58 @@ public static class AdminEndpoints
             return Results.Ok(new VersionSettingsDto(request.MaxCount, request.MaxDays, db.GetArchivedRevisionBytes()));
         });
 
+        // Reports the running version, the newest release and the settings of the update check.
+        // <param name="context">The current HTTP request and response context.</param>
+        // <param name="updates">The update check.</param>
+        group.MapGet("/update", (HttpContext context, UpdateCheckService updates) =>
+        {
+            if (ApiAuth.RequireAdmin(context) is { } forbidden)
+            {
+                return forbidden;
+            }
+            return Results.Ok(UpdateInfo(updates));
+        });
+
+        // Turns the update check and the notice in the web vault on or off.
+        // <param name="request">The new settings.</param>
+        // <param name="context">The current HTTP request and response context.</param>
+        // <param name="updates">The update check.</param>
+        // <param name="audit">The audit log that records the change.</param>
+        group.MapPut("/update/settings", (UpdateSettingsDto request, HttpContext context, UpdateCheckService updates, AuditLog audit) =>
+        {
+            if (ApiAuth.RequireAdmin(context) is { } forbidden)
+            {
+                return forbidden;
+            }
+            var (enabled, showInVault) = (updates.Enabled, updates.ShowInVault);
+            updates.SaveSettings(request.Enabled, request.ShowInVault);
+            if (enabled != request.Enabled || showInVault != request.ShowInVault)
+            {
+                audit.Record(context, AuditActions.UpdateSettingsChanged, targetType: "settings", targetName: "Updates",
+                    details: $"check {(request.Enabled ? "on" : "off")}, web vault notice {(request.ShowInVault ? "on" : "off")}");
+            }
+            return Results.Ok(UpdateInfo(updates));
+        });
+
+        // Looks for a new version right away, at most once a minute.
+        // <param name="context">The current HTTP request and response context.</param>
+        // <param name="updates">The update check.</param>
+        // <param name="cancellationToken">A token that cancels the request.</param>
+        group.MapPost("/update/check", async (HttpContext context, UpdateCheckService updates, CancellationToken cancellationToken) =>
+        {
+            if (ApiAuth.RequireAdmin(context) is { } forbidden)
+            {
+                return forbidden;
+            }
+            return await updates.CheckByHandAsync(cancellationToken) switch
+            {
+                UpdateCheckOutcome.Disabled => BadRequest("update_check_off", "The update check is turned off."),
+                UpdateCheckOutcome.TooSoon => Results.Json(new ErrorResponse("update_check_too_soon", "Wait a minute before checking again."),
+                    statusCode: StatusCodes.Status429TooManyRequests),
+                _ => Results.Ok(UpdateInfo(updates))
+            };
+        });
+
         // Lists one page of the audit log with its headline counts and the known action tags.
         // <param name="context">The current HTTP request, carrying the filters as query parameters.</param>
         // <param name="db">The SQLite store for KeePort metadata.</param>
@@ -910,6 +962,27 @@ public static class AdminEndpoints
     /// <summary>Builds a structured HTTP 400 response with a KeePort error code.</summary>
     /// <param name="code">The stable error code clients can use to identify the failure.</param>
     /// <param name="message">The human-readable description of the failure.</param>
+    /// <summary>Collects what the admin console shows about the update check.</summary>
+    /// <param name="updates">The update check.</param>
+    private static UpdateInfoDto UpdateInfo(UpdateCheckService updates)
+    {
+        var state = updates.State;
+        var available = updates.Available;
+        return new UpdateInfoDto(
+            updates.Current?.ToString() ?? "unknown",
+            available?.Latest,
+            available?.NewerCount ?? 0,
+            available?.Security ?? false,
+            available?.PublishedAt,
+            available?.ReleaseUrl,
+            state.CheckedAt,
+            state.LastAttemptAt,
+            state.LastError,
+            updates.Enabled,
+            updates.LockedByServer,
+            updates.ShowInVault);
+    }
+
     private static IResult BadRequest(string code, string message) => Results.Json(new ErrorResponse(code, message), statusCode: StatusCodes.Status400BadRequest);
 
     /// <summary>Builds an available WebDAV username from the account name and credential label.</summary>

@@ -170,6 +170,7 @@ import {
 } from '@/components/ui/sidebar';
 import { TableCell, TableRow } from '@/components/ui/table';
 import { VersionBadge } from '@shared/app-version';
+import { UpdateNotice, useUpdateNotice, type AvailableUpdate } from '@shared/update-notice';
 import { InsecureContextAlert, hasBrowserCrypto } from '@shared/secure-context';
 import { DataTable, type DataTableController, type DataTableView, type TableColumn } from '@shared/data-table';
 import { ShortcutHelp, ShortcutHint, ShortcutSetting, useGeneralShortcuts, useShortcutText, type ShortcutGroup } from '@shared/shortcut-help';
@@ -315,9 +316,18 @@ function entryRowId(entry: EntryView) {
 }
 
 /** Manages the vault session, client-side unlocking, and entry editing. */
+/**
+ * Asks the server about a newer KeePort version for the notice after sign-in.
+ * @param signal - Cancels the request.
+ */
+function loadVaultUpdate(signal: AbortSignal): Promise<AvailableUpdate | null> {
+  return api.getUpdate(signal);
+}
+
 export default function App() {
   const [authChecked, setAuthChecked] = useState(false);
   const [user, setUser] = useState<User | null>(null);
+  const updateNotice = useUpdateNotice(loadVaultUpdate, user !== null && !user.mfaSetupRequired);
   const [files, setFiles] = useState<VaultFile[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [db, setDb] = useState<Kdbx | null>(null);
@@ -1963,6 +1973,7 @@ export default function App() {
         openId={unlocked ? selectedId : null}
         disabled={busy === 'unlock' || busy === 'save' || busy === 'reload'}
         onSelect={selectFile}
+        update={updateNotice.update?.latest ?? null}
         folderTree={unlocked && selectedFile ? (
           <FolderTree
             vaultName={selectedFile.name}
@@ -2237,6 +2248,7 @@ export default function App() {
         </header>
 
         <div className="mx-auto grid w-full max-w-7xl gap-6 p-4 sm:p-6 lg:p-8">
+          <UpdateNotice variant="vault" update={updateNotice.update} open={updateNotice.showNotice} onDismiss={updateNotice.dismiss} />
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="min-w-0 space-y-1">
               <div className="text-xs font-medium tracking-widest text-muted-foreground uppercase">
@@ -3314,7 +3326,8 @@ function VaultNavigation({
   onSelect,
   folderTree,
   user,
-  profile
+  profile,
+  update
 }: {
   /** The hint that opens the shortcut overview, or null when the shortcuts are off. */
   shortcutHint: ReactNode;
@@ -3327,6 +3340,8 @@ function VaultNavigation({
   onSelect: (file: VaultFile) => void;
   user: Pick<User, 'username' | 'email'>;
   profile: ReactNode;
+  /** The newest version when an update is available, for the dot on the version badge. */
+  update: string | null;
 }) {
   const { setOpenMobile } = useSidebar();
   const tSidebar = useT(sidebarText);
@@ -3339,7 +3354,7 @@ function VaultNavigation({
           </span>
           <div>
             <p className="flex items-center gap-1.5 text-sm font-semibold">
-              KeePort <VersionBadge />
+              KeePort <VersionBadge update={update} />
             </p>
             <p className="text-xs text-muted-foreground">{tSidebar('personalVault')}</p>
           </div>

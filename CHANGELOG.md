@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.29.0] - 2026-11-30
+
+### Added
+
+- **Notice about new KeePort versions.** After signing in, the admin console shows when a new version is out — on large screens as a dialog, on phones as a card at the top of the page — with the installed and the new version, how many versions are newer, a link to the release page and, in the admin console, the update command with a copy button and a link to the update guide. Releases with security fixes are marked in red. **Remind me in 7 days** (or closing the dialog) hides it in this browser for seven days; an even newer version shows it again right away. A dot on the version badge in the sidebar stays while an update is available.
+  - The web vault shows the same notice without the instructions ("Your administrator can install it"), on by default.
+  - Administrators with a confirmed address get one e-mail per new version when e-mail is set up (new switch **A new KeePort version is available** under **Settings → E-mail**; the subject says when the release includes security fixes).
+  - **Admin → Settings → Updates** turns the check and the notice in the web vault on or off, shows the result and the time of the last check (and its error if it failed) and offers **Check now** (at most once a minute). The dashboard shows the newest version.
+  - The server reads KeePort's public release list from `api.github.com` two minutes after the start and then every 12 hours, with the last ETag so an unchanged list costs nothing. GitHub sees the server's IP address; no version number, users or vault data are sent. Only plain release tags count (no drafts or pre-releases), and only the version numbers and whether a release has a Security section are kept — release notes are never shown, and the link to the release page is built by KeePort.
+  - `KEEPORT_UPDATE_CHECK=false` turns the check off for good, e.g. for a server without internet access. README, deployment guide and user manual describe the check and this outgoing connection.
+
+### Fixed
+
+- Deployment guide, **Updating**: the sentence about `YES=1` had slipped into the note about updating from 0.27.x; it is back in the paragraph about the update script.
+
 ## [0.28.1] - 2026-11-29
 
 ### Changed
@@ -675,6 +690,7 @@ First beta release.
 - Login and setup share a configurable per-IP rate limit; session checks and sign-out are exempt. WebDAV has a separate configurable limit applied before authentication.
 - Admin accounts can only sign in to the Admin console; Vault and WebDAV require a separate user account. Admin sessions are scoped to the Admin API, so existing admins need to sign in again after updating.
 
+[0.29.0]: https://github.com/madcoda9000/KeePort/compare/v0.28.1...v0.29.0
 [0.28.1]: https://github.com/madcoda9000/KeePort/compare/v0.28.0...v0.28.1
 [0.28.0]: https://github.com/madcoda9000/KeePort/compare/v0.27.5...v0.28.0
 [0.27.5]: https://github.com/madcoda9000/KeePort/compare/v0.27.4...v0.27.5

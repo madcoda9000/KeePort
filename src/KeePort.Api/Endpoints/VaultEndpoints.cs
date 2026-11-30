@@ -25,6 +25,23 @@ public static class VaultEndpoints
     {
         var group = app.MapGroup("/api/vault");
 
+        // Tells a signed-in user about a newer KeePort version, unless there is none or an administrator turned the notice
+        // off for the web vault; then the answer is 204 No Content.
+        // <param name="context">The current HTTP request and response context.</param>
+        // <param name="updates">The update check.</param>
+        group.MapGet("/update", (HttpContext context, UpdateCheckService updates) =>
+        {
+            if (ApiAuth.RequireAuthenticated(context) is { } unauthorized)
+            {
+                return unauthorized;
+            }
+            if (!updates.ShowInVault || updates.Available is not { } update || updates.Current is not { } current)
+            {
+                return Results.NoContent();
+            }
+            return Results.Ok(new VaultUpdateDto(current.ToString(), update.Latest, update.NewerCount, update.Security, update.PublishedAt, update.ReleaseUrl));
+        });
+
         // Downloads a website's icon for a signed-in user who wants to store it in a vault entry. Only the host name is
         // sent; the fetcher reaches public HTTPS sites only. Turned off with KEEPORT_FAVICON_DOWNLOAD=false.
         // <param name="host">The host name of the entry's website, e.g. github.com.</param>

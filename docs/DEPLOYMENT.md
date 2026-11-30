@@ -21,7 +21,7 @@
 All paths use the same `docker-compose.yml` and end with the same [first steps in the admin console](#-first-steps-in-the-admin-console). It starts the ready-made image of the release (`amd64` and `arm64`) from GitHub, so nothing has to be built on the NAS. See [the image](#-the-image) for Docker Hub, verifying the image and building it yourself.
 
 > [!IMPORTANT]
-> Always install a **release** (for example `v0.28.1`), not the development branch. The latest version is listed on the [Releases page](https://github.com/madcoda9000/KeePort/releases). The examples below use `v0.28.1`.
+> Always install a **release** (for example `v0.29.0`), not the development branch. The latest version is listed on the [Releases page](https://github.com/madcoda9000/KeePort/releases). The examples below use `v0.29.0`.
 
 ## 🧩 How the pieces fit together
 
@@ -124,8 +124,8 @@ ssh your-user@192.168.1.20
 cd /volume1/docker
 
 # Download and unpack the release
-curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.28.1.tar.gz | tar xz
-mv KeePort-0.28.1 keeport
+curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.29.0.tar.gz | tar xz
+mv KeePort-0.29.0 keeport
 
 # Data folder outside the app folder, writable by the container user (UID 1000)
 sudo mkdir -p /volume1/docker/keeport-data
@@ -226,8 +226,8 @@ docker start keeport
 ssh admin@192.168.1.30
 cd /share/Container
 
-curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.28.1.tar.gz | tar xz
-mv KeePort-0.28.1 keeport
+curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.29.0.tar.gz | tar xz
+mv KeePort-0.29.0 keeport
 
 mkdir -p /share/Container/keeport-data
 chown -R 1000:1000 /share/Container/keeport-data
@@ -287,8 +287,8 @@ For a home server or VPS with Docker Engine and the Compose v2 plugin.
 
 ```bash
 mkdir keeport && cd keeport
-curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.28.1/docker-compose.yml
-curl -fsSL https://raw.githubusercontent.com/madcoda9000/KeePort/v0.28.1/.env.example -o .env
+curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.29.0/docker-compose.yml
+curl -fsSL https://raw.githubusercontent.com/madcoda9000/KeePort/v0.29.0/.env.example -o .env
 docker compose up -d
 docker compose logs keeport | grep -i "setup token"
 ```
@@ -547,12 +547,14 @@ With [e-mail](#-e-mail-optional) set up, two options can be allowed:
 
 Read the [changelog](../CHANGELOG.md) and make a [backup](#-backup--restore) first. Your `.env` and data are kept.
 
+Since 0.29, KeePort tells administrators about a new version itself: after signing in to the admin console, with a link to the release notes and the update command, and by e-mail once per version if e-mail is set up. **Admin → Settings → Updates** shows the last check and can turn it off ([what is sent](#-what-the-server-can-and-cannot-see)).
+
 **Synology / QNAP — with the update script (recommended):**
 
 ```bash
 cd /volume1/docker                         # QNAP: cd /share/Container
 sudo bash keeport/scripts/keeport-update.sh          # latest release
-sudo bash keeport/scripts/keeport-update.sh v0.28.1   # or a specific one
+sudo bash keeport/scripts/keeport-update.sh v0.29.0   # or a specific one
 ```
 
 On QNAP, prefix the command with `BASE_DIR=/share/Container`. The script:
@@ -563,10 +565,10 @@ On QNAP, prefix the command with `BASE_DIR=/share/Container`. The script:
 4. Moves the old version to `keeport-old-v<old>-<time>`, unpacks the new release as `keeport`, and keeps your `.env` and data.
 5. Downloads the image of the new release and starts KeePort, then waits until it reports healthy. If the image cannot be downloaded, it builds it from the source code instead (or always, with `BUILD=1`). **If the start fails or the container does not become healthy, it restores the previous version automatically** — with its previous image, so nothing has to be built or downloaded for that.
 
-It never deletes anything — it prints the cleanup commands at the end. If `.env` contains `KEEPORT_VERSION`, the script warns you: that line keeps the image at one version.
+It never deletes anything — it prints the cleanup commands at the end. If `.env` contains `KEEPORT_VERSION`, the script warns you: that line keeps the image at one version. Set `YES=1` to skip the confirmation prompt, e.g. in a scheduled task (for a password manager, updating by hand after reading the changelog is the safer habit).
 
 > [!NOTE]
-> **Updating from 0.27.x to 0.28 or later:** the script of your current version still builds the image of the new release itself, once. From the next update on, it downloads the ready-made image. Set `YES=1` to skip the confirmation prompt, e.g. in a scheduled task (for a password manager, updating by hand after reading the changelog is the safer habit).
+> **Updating from 0.27.x to 0.28 or later:** the script of your current version still builds the image of the new release itself, once. From the next update on, it downloads the ready-made image.
 
 <details>
 <summary><b>Synology / QNAP — by hand</b></summary>
@@ -574,8 +576,8 @@ It never deletes anything — it prints the cleanup commands at the end. If `.en
 ```bash
 cd /volume1/docker                # QNAP: cd /share/Container
 mv keeport keeport-old
-curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.28.1.tar.gz | tar xz
-mv KeePort-0.28.1 keeport
+curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.29.0.tar.gz | tar xz
+mv KeePort-0.29.0 keeport
 cp keeport-old/.env keeport/
 cd keeport
 sudo docker compose up -d         # QNAP: without sudo
@@ -588,11 +590,11 @@ Delete `keeport-old` once everything works. If you installed via Container Manag
 
 ```bash
 cd keeport
-curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.28.1/docker-compose.yml   # .env stays
+curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.29.0/docker-compose.yml   # .env stays
 docker compose up -d
 ```
 
-If you cloned the repository and build yourself: `git fetch --tags && git checkout v0.28.1 && docker compose up -d --build`.
+If you cloned the repository and build yourself: `git fetch --tags && git checkout v0.29.0 && docker compose up -d --build`.
 
 ## 📦 The image
 
@@ -603,12 +605,12 @@ Each release is published as a ready-made image for `linux/amd64` and `linux/arm
 | GitHub (default) | `ghcr.io/madcoda9000/keeport` | no download limits |
 | Docker Hub | `docker.io/madcoda9000/keeport` | also found by the Synology Container Manager registry search |
 
-Tags: the exact version (`0.28.1`), the newest patch of a minor version (`0.28`) and `latest`. `docker-compose.yml` names the exact version of its release, so an update never happens by accident. To use Docker Hub, set `KEEPORT_IMAGE=docker.io/madcoda9000/keeport` in `.env`.
+Tags: the exact version (`0.29.0`), the newest patch of a minor version (`0.29`) and `latest`. `docker-compose.yml` names the exact version of its release, so an update never happens by accident. To use Docker Hub, set `KEEPORT_IMAGE=docker.io/madcoda9000/keeport` in `.env`.
 
 **Verify an image.** GitHub keeps a signed record of the commit and workflow each image was built from. With the [GitHub CLI](https://cli.github.com/):
 
 ```bash
-gh attestation verify oci://ghcr.io/madcoda9000/keeport:0.28.1 -R madcoda9000/KeePort
+gh attestation verify oci://ghcr.io/madcoda9000/keeport:0.29.0 -R madcoda9000/KeePort
 ```
 
 The digest is the same on both registries, so the check also covers the Docker Hub image.
@@ -688,6 +690,7 @@ Use an absolute path for `KEEPORT_DATA`. A relative path such as `./keeport-data
 | `KEEPORT_ADMIN_HTTPS` | `true` | Serve the admin console over HTTPS with a self-signed certificate. `false` if a reverse proxy does TLS. |
 | `KEEPORT_ADMIN_TLS_HOSTS` | *(empty)* | Extra names/IPs for the admin certificate, comma-separated, e.g. `192.168.1.20, nas.local`. |
 | `KEEPORT_FAVICON_DOWNLOAD` | `true` | Lets users store a website's icon in a vault entry ("Save website icon"). KeePort then fetches the icon once from the public site, only over HTTPS and never from addresses in your network. Set to `false` if the server has no internet access or must not contact other sites. |
+| `KEEPORT_UPDATE_CHECK` | `true` | Every 12 hours KeePort reads its release list from `api.github.com` and tells administrators (and, if they want, web vault users) about a new version; administrators also get one e-mail per version if e-mail is set up. Administrators can turn it off under **Admin → Settings → Updates**; `false` turns it off for good, e.g. for a server without internet access. |
 | `KEEPORT_ADMIN_HOST_PORT` | `8081` | Host port for the admin console, e.g. `8444` if `8081` is taken ([details](#ports-already-in-use)). The container side is always `8081`. |
 | `KEEPORT_COOKIE_SECURE` | `false` | Set to `true` once KeePort is served over HTTPS (`yes`/`no` also work). |
 | `KEEPORT_PASSKEY_RP_ID` / `KEEPORT_PASSKEY_ORIGINS` | *(empty: the page's domain)* | Only if passkeys fail behind your proxy: the domain (e.g. `vault.example.com`) and the address(es) users open (e.g. `https://vault.example.com`, comma-separated). |
@@ -735,3 +738,5 @@ Limits apply per client address. Behind a reverse proxy, [trust the proxy](#-tru
 | Users, permissions, WebDAV app password hashes | URLs, notes, TOTP secrets, attachments |
 | WebDAV request metadata (see logs) | Anything inside the vault — decryption happens only in the browser or the KeePass app |
 | Shared secrets: label, owner, vault, validity, views, recipient address | The content of a shared secret and the key in its link (unless KeePort e-mails the link; a recipient password is then required) |
+
+**Outgoing connections.** By itself, the server contacts only `api.github.com`: every 12 hours it reads KeePort's public release list to tell administrators about new versions. GitHub sees the server's IP address — no version number, users or vault data are sent — and the release notes are not shown, only whether a release contains security fixes. Turn it off in **Admin → Settings → Updates** or for good with `KEEPORT_UPDATE_CHECK=false`. Everything else (website icons, e-mail) happens only when you set it up or a user asks for it.

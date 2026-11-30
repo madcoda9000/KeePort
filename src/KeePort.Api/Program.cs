@@ -66,6 +66,9 @@ builder.Services.AddHostedService<VersionCleanupService>();
 builder.Services.AddSingleton<ShareService>();
 builder.Services.AddHostedService<ShareCleanupService>();
 builder.Services.AddSingleton<IFaviconFetcher, FaviconFetcher>();
+builder.Services.AddSingleton<IUpdateFeed, GitHubUpdateFeed>();
+builder.Services.AddSingleton<UpdateCheckService>();
+builder.Services.AddHostedService(/* Runs the update check in the background. */ services => services.GetRequiredService<UpdateCheckService>());
 
 // Registers the credential and WebDAV limits and their rejection response.
 // <param name="options">The middleware settings for limiter policies and rejection handling.</param>
@@ -167,6 +170,7 @@ try
 {
     _ = ConfigFlags.CookieSecure(builder.Configuration);
     _ = VaultEndpoints.FaviconDownloadEnabled(builder.Configuration);
+    _ = UpdateCheckService.AllowedByServer(builder.Configuration);
 }
 catch (InvalidOperationException ex)
 {

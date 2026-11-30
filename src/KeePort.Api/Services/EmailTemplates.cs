@@ -33,6 +33,8 @@ public static class EmailTemplates
         public const string WarnCertificate = "warnCertificate";
         public const string WarnStorage = "warnStorage";
         public const string WarnDiskSpace = "warnDiskSpace";
+        public const string WarnUpdate = "warnUpdate";
+        public const string WarnUpdateSecurity = "warnUpdateSecurity";
         public const string MfaCode = "mfaCode";
         public const string MfaEnabled = "mfaEnabled";
         public const string MfaDisabled = "mfaDisabled";
@@ -101,7 +103,14 @@ public static class EmailTemplates
             ["warnStorage.subject"] = "KeePort: your data may not be backed up",
             ["warnStorage.body"] = "KeePort keeps its data in a Docker volume or inside the container, not in a folder on the host. NAS backup tools do not include it. See Admin console → Settings → Data storage.",
             ["warnDiskSpace.subject"] = "KeePort: low disk space",
-            ["warnDiskSpace.body"] = "Only {free} of {total} are free where KeePort keeps its data. When the disk is full, KeePort refuses to save vaults."
+            ["warnDiskSpace.body"] = "Only {free} of {total} are free where KeePort keeps its data. When the disk is full, KeePort refuses to save vaults.",
+            ["warnUpdate.subject"] = "KeePort {version} is available",
+            ["warnUpdate.body"] = "A new KeePort version is available: {version}. This server runs {current}. The release page lists what changed.",
+            ["warnUpdate.button"] = "See what's new",
+            ["warnUpdateSecurity.subject"] = "KeePort {version} is available – with security fixes",
+            ["warnUpdateSecurity.body"] = "A new KeePort version is available: {version}. This server runs {current}. The update includes security fixes, so please install it soon. The release page lists what changed.",
+            ["warnUpdateSecurity.button"] = "See what's new",
+            ["warnUpdate.how"] = "On a Synology or QNAP NAS, update with: sudo bash keeport/scripts/keeport-update.sh – it backs up your data first. All ways to update: https://github.com/madcoda9000/KeePort/blob/main/docs/DEPLOYMENT.md#-updating . You get this e-mail once per new version."
         },
         ["de"] = new()
         {
@@ -159,7 +168,14 @@ public static class EmailTemplates
             ["warnStorage.subject"] = "KeePort: deine Daten werden womöglich nicht gesichert",
             ["warnStorage.body"] = "KeePort speichert seine Daten in einem Docker-Volume oder im Container, nicht in einem Ordner auf dem Host. NAS-Backup-Werkzeuge erfassen sie nicht. Siehe Admin-Konsole → Einstellungen → Datenablage.",
             ["warnDiskSpace.subject"] = "KeePort: wenig Speicherplatz",
-            ["warnDiskSpace.body"] = "Dort, wo KeePort seine Daten speichert, sind nur noch {free} von {total} frei. Ist die Platte voll, lehnt KeePort das Speichern von Tresoren ab."
+            ["warnDiskSpace.body"] = "Dort, wo KeePort seine Daten speichert, sind nur noch {free} von {total} frei. Ist die Platte voll, lehnt KeePort das Speichern von Tresoren ab.",
+            ["warnUpdate.subject"] = "KeePort {version} ist verfügbar",
+            ["warnUpdate.body"] = "Eine neue KeePort-Version ist verfügbar: {version}. Auf diesem Server läuft {current}. Was sich geändert hat, steht auf der Release-Seite.",
+            ["warnUpdate.button"] = "Neuerungen ansehen",
+            ["warnUpdateSecurity.subject"] = "KeePort {version} ist verfügbar – mit Sicherheitskorrekturen",
+            ["warnUpdateSecurity.body"] = "Eine neue KeePort-Version ist verfügbar: {version}. Auf diesem Server läuft {current}. Das Update enthält Sicherheitskorrekturen, installiere es also bitte bald. Was sich geändert hat, steht auf der Release-Seite.",
+            ["warnUpdateSecurity.button"] = "Neuerungen ansehen",
+            ["warnUpdate.how"] = "Auf einer Synology- oder QNAP-NAS aktualisierst du mit: sudo bash keeport/scripts/keeport-update.sh – das Skript sichert vorher deine Daten. Alle Wege zum Aktualisieren: https://github.com/madcoda9000/KeePort/blob/main/docs/DEPLOYMENT.md#-updating . Diese E-Mail kommt einmal pro neuer Version."
         },
         ["fr"] = new()
         {
@@ -217,7 +233,14 @@ public static class EmailTemplates
             ["warnStorage.subject"] = "KeePort : vos données ne sont peut-être pas sauvegardées",
             ["warnStorage.body"] = "KeePort conserve ses données dans un volume Docker ou dans le conteneur, et non dans un dossier de l’hôte. Les outils de sauvegarde du NAS ne les incluent pas. Voir Console d’administration → Paramètres → Stockage des données.",
             ["warnDiskSpace.subject"] = "KeePort : espace disque faible",
-            ["warnDiskSpace.body"] = "Il ne reste que {free} libres sur {total} à l’emplacement des données de KeePort. Lorsque le disque est plein, KeePort refuse d’enregistrer les coffres-forts."
+            ["warnDiskSpace.body"] = "Il ne reste que {free} libres sur {total} à l’emplacement des données de KeePort. Lorsque le disque est plein, KeePort refuse d’enregistrer les coffres-forts.",
+            ["warnUpdate.subject"] = "KeePort {version} est disponible",
+            ["warnUpdate.body"] = "Une nouvelle version de KeePort est disponible : {version}. Ce serveur utilise {current}. La page de la version présente les changements.",
+            ["warnUpdate.button"] = "Voir les nouveautés",
+            ["warnUpdateSecurity.subject"] = "KeePort {version} est disponible – avec des correctifs de sécurité",
+            ["warnUpdateSecurity.body"] = "Une nouvelle version de KeePort est disponible : {version}. Ce serveur utilise {current}. La mise à jour contient des correctifs de sécurité, installez-la donc rapidement. La page de la version présente les changements.",
+            ["warnUpdateSecurity.button"] = "Voir les nouveautés",
+            ["warnUpdate.how"] = "Sur un NAS Synology ou QNAP, mettez à jour avec : sudo bash keeport/scripts/keeport-update.sh – le script sauvegarde d’abord vos données. Toutes les façons de mettre à jour : https://github.com/madcoda9000/KeePort/blob/main/docs/DEPLOYMENT.md#-updating . Vous recevez cet e-mail une fois par nouvelle version."
         }
     };
 
@@ -289,6 +312,7 @@ public static class EmailTemplates
         Kinds.ShareLink => ["shareLink.body", "shareLink.password"],
         Kinds.ShareCode => ["shareCode.body", "shareCode.ignore"],
         Kinds.MfaEnabled or Kinds.MfaDisabled or Kinds.MfaReset => [kind + ".body", NotYou],
+        Kinds.WarnUpdate or Kinds.WarnUpdateSecurity => [kind + ".body", "warnUpdate.how"],
         _ => [kind + ".body"]
     };
 

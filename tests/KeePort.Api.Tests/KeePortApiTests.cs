@@ -596,6 +596,130 @@ public class KeePortApiTests : IDisposable
         Assert.Equal("favicon_disabled", (await off.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("error").GetString());
     }
 
+    /// <summary>
+    /// Checks the update check with a fake release list: nothing before the first check, the newest release with its
+    /// security flag afterwards for admins and vault users, one e-mail per version, the vault switch, turning the check
+    /// off, the one-minute limit for manual checks and that vault users cannot read the admin view.
+    /// </summary>
+    [Fact]
+    public async Task Update_Check_Reports_New_Versions_And_Mails_Admins_Once()
+    {
+        var fake = new FakeUpdateFeed();
+        using var factory = _factory.WithWebHostBuilder(/* Replaces GitHub so no request leaves the test.
+            * <param name="builder">The test host builder.</param>
+            */ builder => builder.ConfigureServices(/* Registers the fake release list.
+                * <param name="services">The service collection.</param>
+                */ services => services.AddSingleton<IUpdateFeed>(fake)));
+        using var admin = factory.CreateClient();
+        using var user = factory.CreateClient();
+        var csrf = await SetupAdminAsync(admin);
+        await CreateUserAsync(admin, csrf, "alice", "user");
+        using (var email = await SendAsync(admin, HttpMethod.Put, "/api/admin/settings/email", json: new
+        {
+            host = "127.0.0.1", port = 1, security = "none", fromAddress = "keeport@example.test", fromName = "KeePort",
+            publicUrl = "https://vault.example.test", warnFailedSignIns = true, warnCertificate = true, warnStorage = true,
+            warnDiskSpace = true, warnUpdate = true
+        }, csrf: csrf))
+        {
+            email.EnsureSuccessStatusCode();
+        }
+        var db = factory.Services.GetRequiredService<KeePortDb>();
+        db.SetEmailVerified((await GetJsonAsync(admin, $"{AdminAuthPath}/me")).GetProperty("id").GetString()!, DateTimeOffset.UtcNow);
+
+        var before = await GetJsonAsync(admin, "/api/admin/update");
+        Assert.Equal(JsonValueKind.Null, before.GetProperty("latest").ValueKind);
+        Assert.True(before.GetProperty("enabled").GetBoolean());
+        Assert.True(before.GetProperty("showInVault").GetBoolean());
+        Assert.False(before.GetProperty("lockedByServer").GetBoolean());
+        await LoginAsync(user, "alice", "User passphrase 123");
+        Assert.Equal(HttpStatusCode.NoContent, (await user.GetAsync("/api/vault/update")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await user.GetAsync("/api/admin/update")).StatusCode);
+
+        using (var check = await SendAsync(admin, HttpMethod.Post, "/api/admin/update/check", csrf: csrf))
+        {
+            Assert.Equal(HttpStatusCode.OK, check.StatusCode);
+            var info = await check.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.Equal("98.10.0", info.GetProperty("latest").GetString());
+            Assert.Equal(2, info.GetProperty("newerCount").GetInt32());
+            Assert.True(info.GetProperty("security").GetBoolean());
+            Assert.Equal("https://github.com/madcoda9000/KeePort/releases/tag/v98.10.0", info.GetProperty("releaseUrl").GetString());
+            Assert.Equal(JsonValueKind.Null, info.GetProperty("lastError").ValueKind);
+        }
+        using (var tooSoon = await SendAsync(admin, HttpMethod.Post, "/api/admin/update/check", csrf: csrf))
+        {
+            Assert.Equal(HttpStatusCode.TooManyRequests, tooSoon.StatusCode);
+        }
+        var vaultUpdate = await GetJsonAsync(user, "/api/vault/update");
+        Assert.Equal("98.10.0", vaultUpdate.GetProperty("latest").GetString());
+        Assert.True(vaultUpdate.GetProperty("security").GetBoolean());
+
+        var mail = db.GetLatestEmail(AdminEmail, "warnUpdateSecurity") ?? throw new Xunit.Sdk.XunitException("No update e-mail was queued.");
+        Assert.Contains("98.10.0", mail.Subject);
+        Assert.Contains("https://github.com/madcoda9000/KeePort/releases/tag/v98.10.0", mail.TextBody);
+        var updates = factory.Services.GetRequiredService<UpdateCheckService>();
+        Assert.True(await updates.CheckNowAsync(CancellationToken.None));
+        Assert.Equal(mail.Id, db.GetLatestEmail(AdminEmail, "warnUpdateSecurity")!.Id);
+        Assert.Equal(new string?[] { null, "\"abc\"" }, fake.ETags);
+
+        fake.Fail = true;
+        Assert.False(await updates.CheckNowAsync(CancellationToken.None));
+        var failed = await GetJsonAsync(admin, "/api/admin/update");
+        Assert.Equal("98.10.0", failed.GetProperty("latest").GetString());
+        Assert.Contains("unreachable", failed.GetProperty("lastError").GetString());
+
+        using (var hide = await SendAsync(admin, HttpMethod.Put, "/api/admin/update/settings", json: new { enabled = true, showInVault = false }, csrf: csrf))
+        {
+            Assert.False((await hide.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("showInVault").GetBoolean());
+        }
+        Assert.Equal(HttpStatusCode.NoContent, (await user.GetAsync("/api/vault/update")).StatusCode);
+        using (var off = await SendAsync(admin, HttpMethod.Put, "/api/admin/update/settings", json: new { enabled = false, showInVault = true }, csrf: csrf))
+        {
+            Assert.Equal(JsonValueKind.Null, (await off.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("latest").ValueKind);
+        }
+        Assert.Equal(HttpStatusCode.NoContent, (await user.GetAsync("/api/vault/update")).StatusCode);
+        using (var offCheck = await SendAsync(admin, HttpMethod.Post, "/api/admin/update/check", csrf: csrf))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, offCheck.StatusCode);
+        }
+        Assert.Contains(db.QueryAudit(new AuditFilter(), 1, 50).Items, /* The settings change was recorded. */ e => e.Action == AuditActions.UpdateSettingsChanged);
+    }
+
+    /// <summary>Verifies KEEPORT_UPDATE_CHECK: on by default, false turns it off, unknown values stop the start.</summary>
+    [Fact]
+    public void Update_Check_Can_Be_Turned_Off_By_The_Server()
+    {
+        // Builds a configuration with one value.
+        // <param name="value">The value of KeePort:UpdateCheck, or null for none.</param>
+        static IConfiguration Config(string? value) => new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["KeePort:UpdateCheck"] = value }).Build();
+        Assert.True(UpdateCheckService.AllowedByServer(Config(null)));
+        Assert.False(UpdateCheckService.AllowedByServer(Config("false")));
+        Assert.Throws<InvalidOperationException>(/* Not an on/off value. */ () => UpdateCheckService.AllowedByServer(Config("maybe")));
+    }
+
+    /// <summary>A release list that answers with the hand-written sample, or fails when asked to.</summary>
+    private sealed class FakeUpdateFeed : IUpdateFeed
+    {
+        /// <summary>The ETags sent with each request.</summary>
+        public List<string?> ETags { get; } = [];
+
+        /// <summary>Whether the next requests fail as if GitHub were unreachable.</summary>
+        public bool Fail { get; set; }
+
+        /// <summary>Answers with the sample list, or 304 when the ETag matches.</summary>
+        /// <param name="etag">The ETag of the last answer.</param>
+        /// <param name="cancellationToken">A token that cancels the request.</param>
+        public Task<UpdateFeedResponse> FetchAsync(string? etag, CancellationToken cancellationToken)
+        {
+            if (Fail)
+            {
+                throw new HttpRequestException("GitHub unreachable in this test.");
+            }
+            ETags.Add(etag);
+            return Task.FromResult(etag == "\"abc\"" ? new UpdateFeedResponse(true, null, etag) : new UpdateFeedResponse(false, ReleaseFeedTests.SampleJson, "\"abc\""));
+        }
+    }
+
     /// <summary>A downloader that returns a fixed icon for every host except no-icon.example.com.</summary>
     private sealed class FakeFaviconFetcher : IFaviconFetcher
     {

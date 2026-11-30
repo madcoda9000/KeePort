@@ -18,11 +18,12 @@ import { Button } from '@/components/ui/button';
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { api, ApiError, type DashboardData, type LoginCounts } from '@/lib/api';
+import { api, ApiError, type DashboardData, type LoginCounts, type UpdateInfo } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { ACCENTS, type AccentName } from '@shared/accent';
 import messages from '@/i18n/dashboard';
-import { formatDateTime, translate } from '@shared/i18n/core';
+import updateMessages from '@/i18n/update-settings';
+import { formatDateTime, formatRelative, translate } from '@shared/i18n/core';
 import { useT } from '@shared/i18n/react';
 
 /** Admin sections the dashboard links to. */
@@ -137,7 +138,24 @@ export function DashboardPanel({ onNavigate }: { onNavigate: (target: DashboardT
   const [loading, setLoading] = useState(true);
   const [loadedAt, setLoadedAt] = useState<Date | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
+  const [update, setUpdate] = useState<UpdateInfo | null>(null);
   const t = useT(messages);
+  const tUpdate = useT(updateMessages);
+
+  /** Loads the state of the update check with the dashboard; a failure only hides that line. */
+  useEffect(() => {
+    const controller = new AbortController();
+    void api.getUpdate(controller.signal).then(
+      /**
+       * Shows the update state.
+       * @param next - The update state returned by the Admin API.
+       */
+      (next) => { if (!controller.signal.aborted) setUpdate(next); },
+      /** Leaves the line out when the state cannot be read. */
+      () => undefined
+    );
+    return /** Cancels the pending request. */ () => controller.abort();
+  }, [loadAttempt]);
 
   /** Loads the dashboard on opening and on refresh, keeping the previous data visible if a request fails. */
   useEffect(() => {
@@ -368,6 +386,22 @@ export function DashboardPanel({ onNavigate }: { onNavigate: (target: DashboardT
                     <Fact label={t('version')}>
                       {server.version}{server.commit && <span className="text-muted-foreground"> ({server.commit.slice(0, 12)})</span>}
                     </Fact>
+                    {update && (
+                      <Fact label={tUpdate('dashboardLatest')}>
+                        {!update.enabled || update.lockedByServer
+                          ? <span className="text-muted-foreground">{tUpdate('dashboardOff')}</span>
+                          : update.latest && update.releaseUrl
+                            ? (
+                              <a className="font-medium text-primary underline-offset-4 hover:underline" href={update.releaseUrl} target="_blank" rel="noopener noreferrer">
+                                {update.latest}
+                              </a>
+                            )
+                            : update.checkedAt ? tUpdate('dashboardUpToDate') : '—'}
+                        {update.enabled && !update.lockedByServer && update.checkedAt && (
+                          <span className="text-muted-foreground"> ({tUpdate('dashboardChecked', { when: formatRelative(update.checkedAt) })})</span>
+                        )}
+                      </Fact>
+                    )}
                     <Fact label=".NET">{server.runtime}</Fact>
                     <Fact label={t('operatingSystem')}>{server.operatingSystem}</Fact>
                     <Fact label="Docker">{server.inDocker ? t('inDocker') : t('notInDocker')}</Fact>
