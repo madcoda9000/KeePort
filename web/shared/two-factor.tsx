@@ -14,6 +14,7 @@ import { useT } from '@shared/i18n/react';
 import type { MfaApi, MfaChallenge, MfaMethod, MfaStatus } from '@shared/two-factor-api';
 import { createPasskey, getPasskey, isPasskeyCancel, isPasskeyDuplicate, passkeyBlocker } from '@shared/passkey';
 import { describeUserAgent } from '@shared/user-agent';
+import { isRateLimited } from '@shared/rate-limit';
 
 /**
  * Reads the message of a failed request.
@@ -652,7 +653,8 @@ export function MfaChallengeForm<T>({
       await api.sendLoginEmail(challenge.mfaToken);
       setEmailSent(true);
     } catch (reason) {
-      setError(errorText(reason, t('failed')));
+      // The sign-in pause card explains a rate limit itself.
+      setError(isRateLimited(reason) ? null : errorText(reason, t('failed')));
     } finally {
       setBusy(null);
     }
@@ -687,7 +689,8 @@ export function MfaChallengeForm<T>({
       const result = await api.verifyLogin<T>(challenge.mfaToken, method, code.trim());
       await onSignedIn(result);
     } catch (reason) {
-      setError(errorText(reason, t('failed')));
+      // The sign-in pause card explains a rate limit itself.
+      setError(isRateLimited(reason) ? null : errorText(reason, t('failed')));
       setCode('');
       // Expired or too many wrong codes: only a new sign-in helps.
       const errorCode = (reason as { code?: unknown } | null)?.code;

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { VersionBadge } from '@shared/app-version';
 import { LanguageMenu } from '@shared/i18n/language-select';
+import { SignInPauseGate } from '@shared/rate-limit';
 import messages from '@/i18n/auth-layout';
 import { useT } from '@shared/i18n/react';
 
@@ -36,7 +37,7 @@ export function AuthLayout({
             KeePort <span className="font-normal text-muted-foreground">/ {t(admin ? 'areaAdmin' : 'areaVault')}</span>
             <VersionBadge className="ms-1" />
           </div>
-          {children}
+          <SignInPauseGate variant={admin ? 'admin' : 'vault'}>{children}</SignInPauseGate>
         </CardContent>
         <div className="relative hidden min-h-110 overflow-hidden border-s bg-accent md:flex md:flex-col md:justify-between">
           <svg

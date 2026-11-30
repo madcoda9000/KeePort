@@ -7,6 +7,7 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui
 import { Input } from '@/components/ui/input';
 import messages from '@/i18n/forgot-password';
 import { useT } from '@shared/i18n/react';
+import { isRateLimited } from '@shared/rate-limit';
 
 /**
  * Asks for a password reset link by username or e-mail address. The answer is the same whether or not an account
@@ -32,7 +33,8 @@ export function ForgotPassword({ initialIdentifier, onBack }: { initialIdentifie
       await api.requestPasswordReset(identifier.trim());
       setSent(true);
     } catch (reason) {
-      setError(reason instanceof Error && reason.message ? reason.message : t('failed'));
+      // The sign-in pause card explains a rate limit itself.
+      if (!isRateLimited(reason)) setError(reason instanceof Error && reason.message ? reason.message : t('failed'));
     } finally {
       setBusy(false);
     }

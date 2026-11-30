@@ -52,6 +52,7 @@ import { VaultVersionsButton } from '@/components/vault-versions';
 import { VersionSettingsPanel } from '@/components/version-settings';
 import { UpdateSettingsPanel } from '@/components/update-settings';
 import { UpdateNotice, useUpdateNotice, type AvailableUpdate } from '@shared/update-notice';
+import { isRateLimited } from '@shared/rate-limit';
 import { applyAccountLanguage } from '@shared/i18n/language-select';
 import { formatDateTime, formatNumber, translate } from '@shared/i18n/core';
 import { useT } from '@shared/i18n/react';
@@ -1045,7 +1046,8 @@ export default function App() {
       }
       await afterAuth(result);
     } catch (error) {
-      setMessage({ kind: 'error', text: errorText(error, ta('loginFailed')) });
+      // The sign-in pause card explains a rate limit itself.
+      if (!isRateLimited(error)) setMessage({ kind: 'error', text: errorText(error, ta('loginFailed')) });
     } finally {
       setBusy(null);
     }
@@ -1071,7 +1073,7 @@ export default function App() {
       await afterAuth(result);
       form.reset();
     } catch (error) {
-      setMessage({ kind: 'error', text: errorText(error, ta('setupFailed')) });
+      if (!isRateLimited(error)) setMessage({ kind: 'error', text: errorText(error, ta('setupFailed')) });
     } finally {
       setBusy(null);
     }

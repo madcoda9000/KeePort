@@ -1,6 +1,7 @@
 import { translateServerMessage } from '@shared/i18n/messages/server-errors';
 import { createMfaApi, isMfaChallenge, type MfaChallenge } from '@shared/two-factor-api';
 import type { AvailableUpdate } from '@shared/update-notice';
+import { noteRateLimit, readRetryAfter } from '@shared/rate-limit';
 /** One sign-in attempt on the user's own account. */
 export interface SignIn {
   occurredAt: string;
@@ -72,6 +73,8 @@ export class ApiError extends Error {
   currentETag?: string;
   /** The server's machine-readable error code, e.g. "mfa_expired". */
   code?: string;
+  /** For a rate-limited request, the seconds until a new attempt is allowed. */
+  retryAfter?: number;
 
   /**
    * Creates an API error carrying the HTTP status and optional current ETag.
@@ -129,9 +132,10 @@ async function parseError(response: Response): Promise<ApiError> {
   let message = response.statusText || 'Request failed';
   let currentETag: string | undefined;
   let code: string | undefined;
+  let data: { message?: string; error?: string; currentETag?: string; retryAfter?: unknown } | null = null;
   if (text) {
     try {
-      const data = JSON.parse(text) as { message?: string; error?: string; currentETag?: string };
+      data = JSON.parse(text) as { message?: string; error?: string; currentETag?: string; retryAfter?: unknown };
       message = data.message || data.error || message;
       currentETag = data.currentETag;
       code = data.error;
@@ -139,7 +143,9 @@ async function parseError(response: Response): Promise<ApiError> {
       message = text.slice(0, 200) || message;
     }
   }
-  return new ApiError(translateServerMessage(message), response.status, currentETag, code);
+  const error = new ApiError(translateServerMessage(message), response.status, currentETag, code);
+  error.retryAfter = readRetryAfter(data, response);
+  return error;
 }
 
 /**
@@ -154,7 +160,9 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     headers: buildHeaders(init)
   });
   if (!response.ok) {
-    throw await parseError(response);
+    const error = await parseError(response);
+    noteRateLimit(path, error.status, error.code, error.retryAfter);
+    throw error;
   }
   if (response.status === 204) {
     return undefined as T;

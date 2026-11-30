@@ -23,7 +23,7 @@
 </div>
 
 > [!NOTE]
-> KeePort is in **beta** (`v0.29.0`). Keep regular backups of your `.kdbx` files and of the `/data` volume.
+> KeePort is in **beta** (`v0.30.0`). Keep regular backups of your `.kdbx` files and of the `/data` volume.
 >
 > The **[user manual](https://github.com/madcoda9000/KeePort/wiki)** in the wiki explains every page of the admin console and the web vault step by step.
 
@@ -149,25 +149,25 @@ Generic cloud drives and plain WebDAV shares (like Nextcloud) treat `.kdbx` file
 mkdir keeport && cd keeport
 
 # Two files of the latest release - the ready-made image is downloaded from GitHub
-curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.29.0/docker-compose.yml
-curl -fsSL https://raw.githubusercontent.com/madcoda9000/KeePort/v0.29.0/.env.example -o .env
+curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.30.0/docker-compose.yml
+curl -fsSL https://raw.githubusercontent.com/madcoda9000/KeePort/v0.30.0/.env.example -o .env
 docker compose up -d
 
 # One-time token for creating the first administrator
 docker compose logs keeport | grep -i "setup token"
 ```
 
-The image is published for every release on GitHub (`ghcr.io/madcoda9000/keeport`) and [Docker Hub](https://hub.docker.com/r/madcoda9000/keeport) (`madcoda9000/keeport`), with the tags `0.29.0`, `0.29` and `latest`. To use Docker Hub, set `KEEPORT_IMAGE=docker.io/madcoda9000/keeport` in `.env`. Every image carries a signed record of the commit it was built from:
+The image is published for every release on GitHub (`ghcr.io/madcoda9000/keeport`) and [Docker Hub](https://hub.docker.com/r/madcoda9000/keeport) (`madcoda9000/keeport`), with the tags `0.30.0`, `0.30` and `latest`. To use Docker Hub, set `KEEPORT_IMAGE=docker.io/madcoda9000/keeport` in `.env`. Every image carries a signed record of the commit it was built from:
 
 ```bash
-gh attestation verify oci://ghcr.io/madcoda9000/keeport:0.29.0 -R madcoda9000/KeePort
+gh attestation verify oci://ghcr.io/madcoda9000/keeport:0.30.0 -R madcoda9000/KeePort
 ```
 
 <details>
 <summary><b>Prefer to build the image yourself?</b></summary>
 
 ```bash
-git clone --branch v0.29.0 https://github.com/madcoda9000/KeePort.git
+git clone --branch v0.30.0 https://github.com/madcoda9000/KeePort.git
 cd KeePort
 cp .env.example .env
 docker compose up -d --build
@@ -197,11 +197,11 @@ Open the admin console with **`https://`**. Your browser warns once about the se
 ```bash
 cd keeport
 # Replace docker-compose.yml with the one of the release you want (see the Releases page); .env stays
-curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.29.0/docker-compose.yml
+curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.30.0/docker-compose.yml
 docker compose up -d
 ```
 
-If you build it yourself: `git fetch --tags && git checkout v0.29.0 && docker compose up -d --build`.
+If you build it yourself: `git fetch --tags && git checkout v0.30.0 && docker compose up -d --build`.
 
 On a NAS, the update script does all of this for you, including a backup and an automatic rollback: `sudo bash keeport/scripts/keeport-update.sh` ([details](docs/DEPLOYMENT.md#-updating)).
 

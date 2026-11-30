@@ -171,6 +171,7 @@ import {
 import { TableCell, TableRow } from '@/components/ui/table';
 import { VersionBadge } from '@shared/app-version';
 import { UpdateNotice, useUpdateNotice, type AvailableUpdate } from '@shared/update-notice';
+import { isRateLimited } from '@shared/rate-limit';
 import { InsecureContextAlert, hasBrowserCrypto } from '@shared/secure-context';
 import { DataTable, type DataTableController, type DataTableView, type TableColumn } from '@shared/data-table';
 import { ShortcutHelp, ShortcutHint, ShortcutSetting, useGeneralShortcuts, useShortcutText, type ShortcutGroup } from '@shared/shortcut-help';
@@ -1315,7 +1316,8 @@ export default function App() {
       }
       await enterVault(result);
     } catch (error) {
-      setMessage({ kind: 'error', text: errorText(error, tUnlock('loginFailed')) });
+      // The sign-in pause card explains a rate limit itself.
+      if (!isRateLimited(error)) setMessage({ kind: 'error', text: errorText(error, tUnlock('loginFailed')) });
     } finally {
       setBusy(null);
     }

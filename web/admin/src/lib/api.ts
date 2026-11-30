@@ -1,5 +1,6 @@
 import { translateServerMessage } from '@shared/i18n/messages/server-errors';
 import { createMfaApi, isMfaChallenge, type MfaChallenge } from '@shared/two-factor-api';
+import { noteRateLimit, readRetryAfter } from '@shared/rate-limit';
 export interface User {
   id: string;
   username: string;
@@ -329,6 +330,8 @@ export class ApiError extends Error {
   status: number;
   /** The server's machine-readable error code, e.g. "mfa_expired". */
   code?: string;
+  /** For a rate-limited request, the seconds until a new attempt is allowed. */
+  retryAfter?: number;
 
   /**
    * Creates an API error carrying the server's HTTP status.
@@ -378,16 +381,19 @@ async function parseError(response: Response): Promise<ApiError> {
   const text = await response.text();
   let message = response.statusText || 'Request failed';
   let code: string | undefined;
+  let data: { message?: string; error?: string; retryAfter?: unknown } | null = null;
   if (text) {
     try {
-      const data = JSON.parse(text) as { message?: string; error?: string };
+      data = JSON.parse(text) as { message?: string; error?: string; retryAfter?: unknown };
       message = data.message || data.error || message;
       code = data.error;
     } catch {
       message = text.slice(0, 200) || message;
     }
   }
-  return new ApiError(translateServerMessage(message), response.status, code);
+  const error = new ApiError(translateServerMessage(message), response.status, code);
+  error.retryAfter = readRetryAfter(data, response);
+  return error;
 }
 
 /**
@@ -397,7 +403,11 @@ async function parseError(response: Response): Promise<ApiError> {
  */
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(path, { ...init, credentials: 'include', headers: buildHeaders(init) });
-  if (!response.ok) throw await parseError(response);
+  if (!response.ok) {
+    const error = await parseError(response);
+    noteRateLimit(path, error.status, error.code, error.retryAfter);
+    throw error;
+  }
   if (response.status === 204) return undefined as T;
   const text = await response.text();
   return (text ? JSON.parse(text) : undefined) as T;

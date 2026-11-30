@@ -307,7 +307,8 @@ public sealed record DataStorageDto(string Kind, string DataDir, string? Source,
 /// <param name="Error">The machine-readable API error code.</param>
 /// <param name="Message">Optional human-readable detail about the error.</param>
 /// <param name="CurrentETag">The current file entity tag, if known.</param>
-public sealed record ErrorResponse(string Error, string? Message = null, string? CurrentETag = null);
+/// <param name="RetryAfter">For a rate-limited request, the seconds until a new attempt is allowed.</param>
+public sealed record ErrorResponse(string Error, string? Message = null, string? CurrentETag = null, int? RetryAfter = null);
 
 /// <summary>The channel a sign-in was made through, for the sign-in counters.</summary>
 public enum LoginChannel

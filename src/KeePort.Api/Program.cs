@@ -99,17 +99,18 @@ builder.Services.AddRateLimiter(options =>
         var limits = context.RequestServices.GetRequiredService<RateLimitSettingsService>().Current;
         return PerIpLimit(context, limits.Settings.WebDavPerMinute, limits.WebDavVersion);
     });
-    // Returns a structured rate-limit error and includes Retry-After when available.
+    // Returns a structured rate-limit error with the seconds to wait, in the Retry-After header and in the body (a reverse
+    // proxy may drop the header); without the limiter's value it is the length of the window, one minute.
     // <param name="rejection">The rejected request and rate-limit lease used to build the error response.</param>
     // <param name="cancellationToken">A token that cancels the operation when the caller no longer needs it.</param>
     options.OnRejected = async (rejection, cancellationToken) =>
     {
-        if (rejection.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
-        {
-            rejection.HttpContext.Response.Headers.RetryAfter = Math.Max(1, Math.Ceiling(retryAfter.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
-        }
+        var seconds = rejection.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter)
+            ? (int)Math.Clamp(Math.Ceiling(retryAfter.TotalSeconds), 1, 60)
+            : 60;
+        rejection.HttpContext.Response.Headers.RetryAfter = seconds.ToString(CultureInfo.InvariantCulture);
         await rejection.HttpContext.Response.WriteAsJsonAsync(
-            new ErrorResponse("rate_limited", "Too many requests. Wait and try again."), cancellationToken);
+            new ErrorResponse("rate_limited", "Too many requests. Wait and try again.", RetryAfter: seconds), cancellationToken);
     };
 });
 

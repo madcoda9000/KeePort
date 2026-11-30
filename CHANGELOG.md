@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.30.0] - 2026-11-30
+
+### Added
+
+- **Card for too many sign-in attempts.** When the sign-in rate limit applies, the sign-in pages of the web vault and the admin console no longer show only "Too many requests. Wait and try again." but a card instead of the form: what happened and why (too many attempts from this device or network within a minute, to protect against guessed passwords), a countdown with a ring, and when it ends the sign-in opens again by itself — the username stays filled in, the password field is cleared and gets the focus. The button back to the sign-in stays disabled until then, and reloading the page keeps the pause.
+  - The web vault advises to tell the administrator if it happens often; the admin console points to trusting the reverse proxy (`KEEPORT_TRUSTED_PROXIES`) and to **Settings → Rate limits**, with a link to the guide.
+  - It also covers two-factor sign-in, **Forgot password?** and the first-run setup, which share the same limit.
+  - Screen readers hear the pause when it starts, ten seconds before the end and when signing in works again, not every second; the ring does not animate when the system asks for reduced motion.
+
+### Changed
+
+- A refused sign-in request (`429`, `rate_limited`) also carries the seconds to wait in its body (`retryAfter`), as a reverse proxy may drop the `Retry-After` header; without the limiter's value it is the length of the window, 60 seconds.
+
 ## [0.29.0] - 2026-11-30
 
 ### Added
@@ -690,6 +703,7 @@ First beta release.
 - Login and setup share a configurable per-IP rate limit; session checks and sign-out are exempt. WebDAV has a separate configurable limit applied before authentication.
 - Admin accounts can only sign in to the Admin console; Vault and WebDAV require a separate user account. Admin sessions are scoped to the Admin API, so existing admins need to sign in again after updating.
 
+[0.30.0]: https://github.com/madcoda9000/KeePort/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/madcoda9000/KeePort/compare/v0.28.1...v0.29.0
 [0.28.1]: https://github.com/madcoda9000/KeePort/compare/v0.28.0...v0.28.1
 [0.28.0]: https://github.com/madcoda9000/KeePort/compare/v0.27.5...v0.28.0

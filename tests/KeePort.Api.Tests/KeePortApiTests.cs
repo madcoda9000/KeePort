@@ -225,7 +225,11 @@ public class KeePortApiTests : IDisposable
         using var limited = await _user.PostAsJsonAsync("/api/auth/login", payload);
         Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
         Assert.NotNull(limited.Headers.RetryAfter?.Delta);
-        Assert.Equal("rate_limited", (await limited.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("error").GetString());
+        var limitedBody = await limited.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("rate_limited", limitedBody.GetProperty("error").GetString());
+        var retryAfter = limitedBody.GetProperty("retryAfter").GetInt32();
+        Assert.InRange(retryAfter, 1, 60);
+        Assert.Equal(TimeSpan.FromSeconds(retryAfter), limited.Headers.RetryAfter!.Delta);
 
         var profiles = await Task.WhenAll(Enumerable.Range(0, 12).Select(/* Issues a session lookup independently of the credential attempt quota.
          * <param name="_">The attempt index, unused because every lookup uses the same admin session.</param>
