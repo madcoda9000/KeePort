@@ -31,39 +31,41 @@
 
 ## ✨ Why KeePort?
 
-KeePass files are great: open format, strong encryption, dozens of apps. Keeping them in sync across browser, phone and several people is not. KeePort is the missing piece in the middle:
+KeePass files are great: open format, strong encryption, dozens of apps. Keeping them in sync across browser, phone and several people is not.
 
-- **One place for your `.kdbx` files** on your own NAS or server.
-- **A web vault** that opens them in any modern browser — decryption happens on your device only.
-- **WebDAV sync** for the KeePass apps you already use on Android, iOS and desktop.
-- **Sharing with permissions** — give each person read or read-write access per vault.
+Generic cloud drives and plain WebDAV shares (like Nextcloud) treat `.kdbx` files as dumb blobs — if two devices save at the same time, one overwrites the other silently. Older browser clients like KeeWeb lack multi-user permissions, server-side version history and modern KDBX 4 / TOTP workflows. KeePort closes that gap:
+
+- **One place for your `.kdbx` files** on your own NAS or server — without the overhead of a full cloud suite.
+- **A modern web vault** that opens them in any browser — decryption happens on your device only.
+- **Conflict-safe WebDAV sync** with ETag checks, automatic conflict copies and 30-day version history.
+- **Granular sharing** — give family members or teammates `read` or `read-write` access per vault, with separate per-device app passwords.
 
 ## 🚀 Features
 
+### 🧠 Web Vault & Daily Workflow
 | | |
 |---|---|
-| 🧠 **Zero-knowledge web vault** | Unlock, search, edit and save KDBX files in the browser. Master passwords and key files never leave your device. |
-| ⚡ **Everyday comfort** | Copy usernames, passwords and TOTP codes straight from the list, open entries with a double-click, choose the columns you see, generate passwords or passphrases, open websites, and have the clipboard cleared automatically. |
-| 🔍 **Security report** | Finds weak, reused, old and empty passwords and expired entries — computed only in your browser — plus an opt-in check against Have I Been Pwned. |
-| 🕘 **History & tags** | See every earlier version of an entry, restore one or delete old versions; tag entries and filter by tag — compatible with KeePass2Android, KeePassXC and KeePassium. |
-| 📁 **Folders & recycle bin** | Browse the KDBX folder tree, create, rename and delete folders, move several entries at once, and delete to the recycle bin with restore — the structure stays the same in KeePassXC, KeePass2Android and KeePassium. |
-| 🧾 **Templates, fields & icons** | Credit cards, IDs and other KeePass2Android templates show their own fields; add, edit and protect custom fields, set expiry dates with a reminder before they expire, and store website icons in the vault so every KeePass app shows them. |
-| 📥 **Import & export** | Move from Bitwarden (CSV or JSON), 1Password, Apple Passwords, Chrome, Edge, Brave, Firefox, KeePassXC or Proton Pass — or any CSV file with your own column assignment — with a preview and duplicate check. Export a vault or folder as CSV. Everything happens in the browser; the file never reaches the server. |
-| ⌨️ **Keyboard shortcuts** | Search with `/`, move through the list with the arrow keys, copy with `U`, `P` and `T`, save with `Ctrl+S`, lock with `Shift+L`, and find entries, folders and actions in the command palette (`Ctrl+K`). Press `?` for the overview; each user can turn them off. |
-| 🔗 **Share secrets** | Send an entry to someone without an account through a link that is encrypted in your browser, limited in time and views, optionally with a password or an e-mail code. The server never sees the key. Off until an administrator allows it, per user and per vault. |
-| 🔑 **Full KDBX support** | KDBX 3.1 and 4.x, Argon2id/AES-KDF, optional key files, attachments up to 10 MiB, and TOTP codes with live countdown. |
-| 📱 **WebDAV for mobile apps** | Works with KeePass2Android and KeePassium, including transactional saves, conflict-safe sync and merging. |
-| 👥 **Users & per-vault ACLs** | `read` or `read-write` per vault, enforced the same way in the API, web vault and WebDAV. |
-| 🛡️ **No silent overwrites** | Every write is checked against the version the client last saw. Stale saves are kept as admin-only conflict copies. |
-| ⏪ **Vault versions** | Every save keeps the previous state on the server; administrators can download or restore any of the last 30 versions (configurable) with one click. |
-| 🧰 **Admin console** | A dashboard with status, storage, sign-ins and sync activity; manage vault files, users, permissions, WebDAV app passwords and rate limits; inspect WebDAV request logs. |
-| 🔔 **Update notice** | When a new KeePort version is out, administrators see it after signing in — with the release notes link and the update command — and get one e-mail per version; web vault users see a short hint. Releases with security fixes are highlighted. KeePort asks GitHub's release list twice a day; turn it off in **Admin → Settings → Updates** or with `KEEPORT_UPDATE_CHECK=false`. |
-| 🔐 **Passkeys & two-factor sign-in** | Sign in with a passkey (fingerprint, face, PIN or security key) without a password, or add codes from an authenticator app (with QR code) or by e-mail, plus recovery codes; administrators can require it for admins or users and reset it for a lost phone. WebDAV app passwords keep working. |
-| ✉️ **E-mail** | Optional SMTP: invite users so they choose their own password, “Forgot password?” links, confirmed addresses, security notifications and warnings for administrators — in English, German or French. |
-| 📜 **Audit log** | Who signed in and who changed users, vaults, permissions and settings — with colour-coded action tags, filters, CSV export and configurable retention. Users see their own recent sign-ins. |
-| 💾 **Crash-safe storage** | Atomic writes (temp file → fsync → rename), soft delete with restore, plain files in a host folder or Docker volume. |
-| 🌍 **English, German, French** | The web vault and the admin console speak English, German and French; each user picks the language once and it follows them to every device. |
-| 🐳 **One container** | Single Docker image with a persistent `/data` folder and a separate admin port served over HTTPS. |
+| **Zero-knowledge vault** | Unlock, search, edit and save KDBX 3.1 / 4.x files (Argon2id, key files, attachments up to 10 MiB) in the browser — secrets never leave your device. |
+| **Fast daily use** | One-click copy for users, passwords and live TOTP codes, auto-clearing clipboard, password/passphrase generator, custom columns and keyboard shortcuts (`/` to search, `Ctrl+K` command palette). |
+| **Rich entry details** | Full folder tree, recycle bin, tags, entry history with restore, KeePass2Android templates (cards, IDs), custom protected fields, expiry reminders and stored website icons. |
+| **Security report** | Client-side audit for weak, reused, old and expired passwords, plus an opt-in k-anonymity check against Have I Been Pwned. |
+| **Browser-side import/export** | Migrate from Bitwarden, 1Password, Apple Passwords, Chrome, Edge, Brave, Firefox, KeePassXC, Proton Pass or custom CSVs with duplicate detection — parsed locally in your browser. |
+
+### 📱 Sync, Sharing & Mobile
+| | |
+|---|---|
+| **WebDAV for mobile apps** | Native sync with KeePass2Android and KeePassium, including transactional saves and merging. |
+| **Per-vault permissions** | Assign `read` or `read-write` access per user and vault across the web vault, API and WebDAV, with revocable per-device WebDAV app passwords. |
+| **Conflict-safe saves** | ETag and revision checks prevent silent overwrites; conflicting edits are preserved as admin-only conflict copies alongside 30 server-side vault snapshots. |
+| **Encrypted secret links** | Share single entries externally via browser-encrypted, time- and view-limited links (optional password or e-mail PIN) — disabled until allowed per user and vault by an admin. |
+
+### 🔒 Security & Administration
+| | |
+|---|---|
+| **Passkeys & 2FA** | Passwordless sign-in via WebAuthn passkeys, TOTP authenticator apps or e-mail codes with recovery codes; enforceable by admins. |
+| **Admin console** | Dashboard for storage, sign-ins and WebDAV request logs; manage users, vaults, permissions, rate limits and backups. |
+| **Audit log & alerts** | Filterable, CSV-exportable audit trail of all admin and login events, optional SMTP notifications/invites and in-app GitHub release alerts. |
+| **Crash-safe & self-contained** | Single Docker image with atomic writes (`temp → fsync → rename`), separate HTTPS admin port and UI in English, German and French. |
 
 ## 📸 Screenshots
 
