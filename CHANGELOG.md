@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.31.1] - 2026-12-04
+
+### Security
+
+- Development tools of the web vault, the admin console and the browser extension: `cross-spawn` 7.1.2 (was 7.0.6), used by the shadcn CLI, fixes command injection when starting batch files and argument injection through backslashes, both on Windows only (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh). The built app, the browser extension and the Docker image never contained it.
+
 ## [0.31.0] - 2026-12-04
 
 ### Added
@@ -722,6 +728,7 @@ First beta release.
 - Login and setup share a configurable per-IP rate limit; session checks and sign-out are exempt. WebDAV has a separate configurable limit applied before authentication.
 - Admin accounts can only sign in to the Admin console; Vault and WebDAV require a separate user account. Admin sessions are scoped to the Admin API, so existing admins need to sign in again after updating.
 
+[0.31.1]: https://github.com/madcoda9000/KeePort/compare/v0.31.0...v0.31.1
 [0.31.0]: https://github.com/madcoda9000/KeePort/compare/v0.30.0...v0.31.0
 [0.30.0]: https://github.com/madcoda9000/KeePort/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/madcoda9000/KeePort/compare/v0.28.1...v0.29.0
