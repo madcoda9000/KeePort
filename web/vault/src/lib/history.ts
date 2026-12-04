@@ -2,6 +2,7 @@ import * as kdbxweb from 'kdbxweb';
 import { readCustomFields, readExpiry } from './fields.ts';
 import messages from '../i18n/lib-history.ts';
 import { translate } from '../../../shared/i18n/core.ts';
+import { createHistoryLimit } from '../../../shared/kdbx/history-limit.ts';
 
 /** One state of an entry in its history: the current state or a saved earlier version. */
 export interface HistoryItem {
@@ -86,53 +87,16 @@ export function listHistory(entry: kdbxweb.KdbxEntry): HistoryItem[] {
   return items.reverse();
 }
 
-/**
- * Estimates the size of a state in bytes the way KeePass does: field names and values as UTF-16 plus attachments.
- * @param db - The database holding shared attachments.
- * @param entry - The state to measure.
- */
-function estimateSize(db: kdbxweb.Kdbx, entry: kdbxweb.KdbxEntry): number {
-  let size = 0;
-  for (const [name, value] of entry.fields) size += (name.length + text(value).length) * 2;
-  for (const binary of entry.binaries.values()) {
-    const value = kdbxweb.KdbxBinaries.isKdbxBinaryWithHash(binary) ? db.binaries.getValueByHash(binary.hash) ?? binary.value : binary;
-    if (value) size += value.byteLength;
-  }
-  for (const tag of entry.tags) size += tag.length * 2;
-  return size;
-}
+// The history limits are shared with the browser extension.
+const historyLimit = createHistoryLimit(kdbxweb);
 
 /**
- * Removes the oldest versions of an entry until it keeps at most `Meta/HistoryMaxItems` versions and their estimated
- * size stays within `Meta/HistoryMaxSize`, like KeePass. Negative limits mean unlimited. Returns how many versions
- * were removed. Removal goes through kdbxweb so merges with other clients do not bring the versions back.
+ * Removes the oldest versions of an entry until it fits the vault's history limits; returns how many were removed.
  * @param db - The database providing the limits.
  * @param entry - The entry whose history is trimmed.
  */
 export function trimHistory(db: kdbxweb.Kdbx, entry: kdbxweb.KdbxEntry): number {
-  let removed = 0;
-  const maxItems = db.meta.historyMaxItems;
-  if (maxItems !== undefined && maxItems >= 0) {
-    const excess = entry.history.length - maxItems;
-    if (excess > 0) {
-      entry.removeHistory(0, excess);
-      removed += excess;
-    }
-  }
-  const maxSize = db.meta.historyMaxSize;
-  if (maxSize !== undefined && maxSize >= 0) {
-    let total = entry.history.reduce(/**
-     * Adds the size of one version.
-     * @param sum - The size so far.
-     * @param version - One version.
-     */ (sum, version) => sum + estimateSize(db, version), 0);
-    while (entry.history.length > 0 && total > maxSize) {
-      total -= estimateSize(db, entry.history[0]);
-      entry.removeHistory(0);
-      removed += 1;
-    }
-  }
-  return removed;
+  return historyLimit.trimHistory(db, entry);
 }
 
 /**
@@ -141,8 +105,7 @@ export function trimHistory(db: kdbxweb.Kdbx, entry: kdbxweb.KdbxEntry): number 
  * @param entry - The entry about to be changed.
  */
 export function backupEntry(db: kdbxweb.Kdbx, entry: kdbxweb.KdbxEntry) {
-  entry.pushHistory();
-  trimHistory(db, entry);
+  historyLimit.backupEntry(db, entry);
 }
 
 /**

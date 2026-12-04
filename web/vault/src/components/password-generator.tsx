@@ -8,7 +8,7 @@ import {
   strengthLabel,
   type CharacterSet,
   type PasswordOptions
-} from '@/lib/password';
+} from '@shared/kdbx/password';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';

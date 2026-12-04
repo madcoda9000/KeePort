@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { CopyIcon, KeyRoundIcon, LockIcon, RefreshCwIcon, SettingsIcon, ShieldAlertIcon, TimerIcon, WandSparklesIcon } from 'lucide-react';
+import { CopyIcon, KeyRoundIcon, LockIcon, PencilIcon, PlusIcon, RefreshCwIcon, SettingsIcon, ShieldAlertIcon, TimerIcon, WandSparklesIcon } from 'lucide-react';
+import { EntryForm, type FormTarget } from './entry-form';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -233,6 +234,7 @@ function Unlocked({ settings, status, onStatus, onNotice, errorText, onUnlockAno
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<EntrySummary[]>([]);
   const [confirm, setConfirm] = useState<EntrySummary | null>(null);
+  const [form, setForm] = useState<FormTarget | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(/** Finds the entries for the page in the tab. */ () => {
@@ -360,6 +362,8 @@ function Unlocked({ settings, status, onStatus, onNotice, errorText, onUnlockAno
   }
 
   const list = query.trim() ? results : matches;
+  const canWrite = status.unlocked.some(/** A vault that may be changed. @param v - One vault. */ (v) => v.writable);
+
   const pageHost = useMemo(/** The host of the page, for the heading. */ () => {
     try {
       return tab?.url ? new URL(tab.url).hostname : '';
@@ -368,11 +372,34 @@ function Unlocked({ settings, status, onStatus, onNotice, errorText, onUnlockAno
     }
   }, [tab]);
 
+  // After all hooks: the form replaces the list while open.
+  if (form) {
+    return (
+      <EntryForm target={form} settings={settings} status={status} matches={matches} errorText={errorText}
+        onCancel={/** Back to the list. */ () => setForm(null)}
+        onDone={/**
+          * Back to the list with a note; a successful save refreshes the entries.
+          * @param result - What happened.
+          */ (result) => {
+            setForm(null);
+            setQuery('');
+            onNotice({ kind: result.ok ? 'info' : 'error', text: result.text });
+            if (result.status) onStatus(result.status);
+            else if (!result.ok) void askHost<HostStatus>({ target: 'host', type: 'status' }).then(/** Shows the newest values. @param reply - The host's answer. */ (reply) => {
+              if (reply.ok) onStatus(reply.value);
+            });
+          }} />
+    );
+  }
+
   return (
     <div className="grid gap-3 p-4">
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         <span className="flex-1">{t('unlockedCount', { count: status.unlocked.length })}</span>
         <Button variant="link" className="h-auto p-0 text-xs" onClick={onUnlockAnother}>{t('unlockAnother')}</Button>
+        {canWrite && (
+          <Button variant="ghost" size="icon" className="size-7" onClick={/** Opens the form for a new login. */ () => setForm({ mode: 'create' })} aria-label={t('newLogin')} title={t('newLogin')}><PlusIcon /></Button>
+        )}
         <Button variant="ghost" size="icon" className="size-7" onClick={reload} aria-label={t('reload')} title={t('reload')}><RefreshCwIcon /></Button>
         <Button variant="ghost" size="icon" className="size-7" onClick={lock} aria-label={t('lock')} title={t('lock')}><LockIcon /></Button>
       </div>
@@ -429,6 +456,11 @@ function Unlocked({ settings, status, onStatus, onNotice, errorText, onUnlockAno
                 {entry.hasTotp && (
                   <Button size="icon" variant="outline" className="size-8" aria-label={`${t('copyTotp')}: ${entry.title}`} title={t('copyTotp')} onClick={/** Copies the TOTP code. */ () => void copy(entry, 'totp')}>
                     <TimerIcon />
+                  </Button>
+                )}
+                {entry.writable && (
+                  <Button size="icon" variant="outline" className="size-8" aria-label={`${t('edit')}: ${entry.title}`} title={t('edit')} onClick={/** Opens the entry for editing. */ () => setForm({ mode: 'edit', entry })}>
+                    <PencilIcon />
                   </Button>
                 )}
               </div>

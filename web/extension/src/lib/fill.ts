@@ -85,3 +85,50 @@ export function fillLoginForm(username: string | null, password: string | null, 
   });
   return frames.length > 0 ? 'embedded-frame' : 'no-form';
 }
+
+/** What was typed into the login form of the page. */
+export interface PageLogin {
+  username: string;
+  password: string;
+  /** A new password from a sign-up or change-password form, if there is one. */
+  newPassword: string;
+}
+
+/**
+ * Reads what the user typed into the login or sign-up form of the top frame, for "Take from this page". Injected with
+ * scripting.executeScript only when the user clicks it, so it must not use anything from outside its own body.
+ */
+export function readLoginForm(): PageLogin {
+  /**
+   * Whether a field can be seen.
+   * @param input - The field.
+   */
+  const visible = (input: HTMLInputElement) => {
+    const style = window.getComputedStyle(input);
+    const rect = input.getBoundingClientRect();
+    return style.visibility !== 'hidden' && style.display !== 'none' && rect.width > 0 && rect.height > 0;
+  };
+  const inputs = Array.from(document.querySelectorAll('input')).filter(visible);
+  const passwords = inputs.filter(/** Password fields. @param i - One field. */ (i) => i.type === 'password' && i.value);
+  const newPassword = passwords.find(/** A new-password field. @param i - One field. */ (i) => (i.autocomplete || '').toLowerCase().includes('new-password'))?.value
+    ?? (passwords.length >= 2 ? passwords[passwords.length - 1].value : '');
+  const current = passwords.find(/** A current-password field. @param i - One field. */ (i) => !(i.autocomplete || '').toLowerCase().includes('new-password'));
+  /**
+   * Whether a field looks like a username or e-mail field.
+   * @param input - The field.
+   */
+  const looksLikeUser = (input: HTMLInputElement) => {
+    const type = (input.type || 'text').toLowerCase();
+    if (!['text', 'email', 'tel', ''].includes(type) || !input.value) return false;
+    const auto = (input.autocomplete || '').toLowerCase();
+    if (auto.includes('username') || auto.includes('email') || type === 'email') return true;
+    const hint = `${input.name} ${input.id} ${input.placeholder} ${input.getAttribute('aria-label') ?? ''}`.toLowerCase();
+    return /user|login|e-?mail|account|benutzer|identifiant|nutzer/.test(hint);
+  };
+  const anchor = current ?? passwords[0];
+  const before = anchor
+    ? inputs.filter(/** Fields before the password field. @param i - One field. */ (i) => (anchor.compareDocumentPosition(i) & Node.DOCUMENT_POSITION_PRECEDING) !== 0)
+    : inputs;
+  const user = [...before].reverse().find(looksLikeUser) ?? inputs.find(looksLikeUser);
+  return { username: user?.value ?? '', password: current?.value ?? passwords[0]?.value ?? '', newPassword };
+}

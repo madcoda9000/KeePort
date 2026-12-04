@@ -5,7 +5,7 @@ import { DOMParser, XMLSerializer } from '@xmldom/xmldom';
 import { Consts, Kdbx, KdbxCredentials, ProtectedValue } from 'kdbxweb';
 import { createEntry, listEntries, saveEntryUpdate } from './kdbx.ts';
 import { generatePassphrase, loadWordlist, passphraseEntropyBits } from './passphrase.ts';
-import { generatePassword, strengthLabel } from './password.ts';
+import { generatePassword, strengthLabel } from '../../../shared/kdbx/password.ts';
 import { buildReport, passwordChangedAt } from './security-report.ts';
 import { estimateStrength } from './strength.ts';
 import { COMMON_PASSWORDS } from './wordlists/common-passwords.ts';

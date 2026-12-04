@@ -384,6 +384,8 @@ public static class WebDavEndpoints
         context.Response.Headers.ETag = file.ETag;
         context.Response.Headers["Last-Modified"] = file.UpdatedAt.UtcDateTime.ToString("R", CultureInfo.InvariantCulture);
         context.Response.Headers["X-KeePort-Revision"] = file.Revision.ToString(CultureInfo.InvariantCulture);
+        // Lets the browser extension hide editing for vaults it may only read; writes are still checked on PUT.
+        context.Response.Headers["X-KeePort-Access"] = vault.CanWrite(auth.User, file) ? "read-write" : "read";
         if (!includeBody)
         {
             context.Response.ContentLength = file.Size;

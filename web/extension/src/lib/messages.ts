@@ -3,6 +3,7 @@
  * page in Firefox; it alone holds the unlocked vaults. Every message to it carries `target: 'host'`. Requests that reach
  * the server carry the connection settings, because Chromium's offscreen document cannot read the extension storage.
  */
+import type { EntryChange, EntryDraft, FolderOption } from './edit.ts';
 import type { Settings } from './settings.ts';
 
 /** How well an entry's website fits the page: the same host, a subdomain of it, or only the same registrable domain. */
@@ -23,6 +24,8 @@ export interface EntrySummary {
   hasTotp: boolean;
   /** Whether it has a password. */
   hasPassword: boolean;
+  /** Whether the app password may change the vault. */
+  writable: boolean;
   /** For entries that fit the current page: how well. */
   match?: MatchKind;
   /** For matches: the entry's website uses HTTPS but the page does not. */
@@ -32,7 +35,7 @@ export interface EntrySummary {
 /** The state of the host for the popup. */
 export interface HostStatus {
   /** The unlocked vaults with their entry counts. */
-  unlocked: { name: string; entries: number }[];
+  unlocked: { name: string; entries: number; writable: boolean }[];
 }
 
 /** A request to the vault host. */
@@ -46,7 +49,19 @@ export type HostRequest =
   | { target: 'host'; type: 'search'; query: string }
   | { target: 'host'; type: 'reveal'; vault: string; id: string; field: 'username' | 'password' }
   | { target: 'host'; type: 'totp'; vault: string; id: string }
-  | { target: 'host'; type: 'clearClipboard'; seconds: number };
+  | { target: 'host'; type: 'clearClipboard'; seconds: number }
+  | { target: 'host'; type: 'entry'; vault: string; id: string }
+  | { target: 'host'; type: 'folders'; vault: string }
+  | { target: 'host'; type: 'save'; settings: Settings; vault: string; change: EntryChange };
+
+/** The answer to a "save" request. */
+export interface SaveResult {
+  status: HostStatus;
+  /** The ID of the new or changed entry. */
+  id: string;
+}
+
+export type { EntryChange, EntryDraft, FolderOption };
 
 /** A request to the background script. */
 export type BackgroundRequest =
@@ -69,6 +84,10 @@ export type ErrorCode =
   | 'rate_limited'
   | 'wrong_credentials'
   | 'not_unlocked'
+  | 'conflict'
+  | 'entry_conflict'
+  | 'invalid_totp'
+  | 'read_only'
   | 'unknown';
 
 /** Thrown inside the host with a code for the popup. */

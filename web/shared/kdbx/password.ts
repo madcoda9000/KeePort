@@ -1,5 +1,5 @@
-import messages from '../i18n/lib-password.ts';
-import { translate } from '../../../shared/i18n/core.ts';
+import messages from '../i18n/messages/password-generator.ts';
+import { translate } from '../i18n/core.ts';
 
 /** Character groups the password generator can use. */
 export const CHARACTER_SETS = {

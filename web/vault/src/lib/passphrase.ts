@@ -1,4 +1,4 @@
-import { randomBelow } from './password.ts';
+import { randomBelow } from '../../../shared/kdbx/password.ts';
 import messages from '../i18n/lib-passphrase.ts';
 import { translate } from '../../../shared/i18n/core.ts';
 

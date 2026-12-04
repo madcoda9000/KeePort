@@ -76,6 +76,10 @@ public class KeePortApiTests : IDisposable
         var readOnlyWrite = await SendAsync(_user, HttpMethod.Put, $"/api/vault/files/{vault.Id}/content", bytes: KdbxBytes("v2"), csrf: aliceLogin.csrf, etag: readETag);
         Assert.Equal(HttpStatusCode.Forbidden, readOnlyWrite.StatusCode);
 
+        using (var readOnlyDownload = await SendAsync(_user, HttpMethod.Get, "/webdav/shared.kdbx", basic: webDav.BasicAuth))
+        {
+            Assert.Equal("read", readOnlyDownload.Headers.GetValues("X-KeePort-Access").Single());
+        }
         var readOnlyWebDavWrite = await SendAsync(_user, HttpMethod.Put, "/webdav/shared.kdbx", bytes: KdbxBytes("v2-webdav"), basic: webDav.BasicAuth, etag: readETag);
         Assert.Equal(HttpStatusCode.Forbidden, readOnlyWebDavWrite.StatusCode);
 
@@ -91,6 +95,7 @@ public class KeePortApiTests : IDisposable
         var webDavRead = await SendAsync(_user, HttpMethod.Get, "/webdav/shared.kdbx", basic: webDav.BasicAuth);
         Assert.Equal(HttpStatusCode.OK, webDavRead.StatusCode);
         Assert.Equal(KdbxBytes("v3"), await webDavRead.Content.ReadAsByteArrayAsync());
+        Assert.Equal("read-write", webDavRead.Headers.GetValues("X-KeePort-Access").Single());
 
         var webDavDelete = await SendAsync(_user, new HttpMethod("DELETE"), "/webdav/shared.kdbx", basic: webDav.BasicAuth);
         Assert.Equal(HttpStatusCode.Forbidden, webDavDelete.StatusCode);

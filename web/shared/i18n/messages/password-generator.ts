@@ -1,4 +1,4 @@
-import { defineMessages } from '../../../shared/i18n/core.ts';
+import { defineMessages } from '../core.ts';
 
 /** Texts of the password generator helpers. */
 export default defineMessages({

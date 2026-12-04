@@ -4,17 +4,24 @@ import { parseOtpSecret, totpCode } from '@shared/kdbx/totp';
 import { createKdbxUnlock } from '@shared/kdbx/unlock';
 import { entryMatchesQuery, fieldText, readEntries, type VaultEntry } from '@/lib/entries';
 import { compareMatches, matchSite } from '@/lib/match';
-import { HostError, type EntrySummary, type HostRequest, type HostStatus, type Reply } from '@/lib/messages';
+import { applyChange, findEntry, listFolders, readDraft, type EntryChange, type EntryDraft, type FolderOption } from '@/lib/edit';
+import { HostError, type EntrySummary, type HostRequest, type HostStatus, type Reply, type SaveResult } from '@/lib/messages';
 import type { Settings } from '@/lib/settings';
-import { downloadVault, listVaults } from '@/lib/webdav';
+import { currentETag, downloadVault, listVaults, uploadVault, type VaultFile } from '@/lib/webdav';
 
 /** How many search results the popup gets at most. */
 const MAX_RESULTS = 50;
 
-/** One unlocked vault: the database with its derived credentials, and its entries. */
+/** One unlocked vault: the database with its derived credentials, its entries, and the version it came from. */
 interface OpenVault {
   db: kdbxweb.Kdbx;
   entries: VaultEntry[];
+  /** The encrypted bytes of the last downloaded or saved version; changes are applied to a fresh copy of them. */
+  bytes: ArrayBuffer;
+  /** The ETag of that version. */
+  etag: string | null;
+  /** Whether the app password may write the vault. */
+  writable: boolean;
 }
 
 const unlock = createKdbxUnlock(kdbxweb, argon2);
@@ -89,12 +96,20 @@ export class VaultHost {
       case 'clearClipboard':
         this.scheduleClipboardClear(request.seconds);
         return null;
+      case 'entry':
+        return this.draft(request.vault, request.id);
+      case 'folders':
+        return this.folders(request.vault);
+      case 'save':
+        return this.save(request.settings, request.vault, request.change);
     }
   }
 
   /** The unlocked vaults with their entry counts. */
   private status(): HostStatus {
-    return { unlocked: [...this.vaults].map(/** Describes one vault. @param pair - Name and vault. */ ([name, vault]) => ({ name, entries: vault.entries.length })) };
+    return {
+      unlocked: [...this.vaults].map(/** Describes one vault. @param pair - Name and vault. */ ([name, vault]) => ({ name, entries: vault.entries.length, writable: vault.writable }))
+    };
   }
 
   /**
@@ -105,9 +120,9 @@ export class VaultHost {
    * @param keyFile - The key file as base64, or null.
    */
   private async unlockVault(settings: Settings, name: string, password: string, keyFile: string | null): Promise<HostStatus> {
-    const bytes = await downloadVault(settings, name);
-    const db = await unlock.openKdbx(bytes, password, keyFile ? base64ToBuffer(keyFile) : null);
-    this.vaults.set(name, { db, entries: readEntries(db) });
+    const file = await downloadVault(settings, name);
+    const db = await unlock.openKdbx(file.bytes.slice(0), password, keyFile ? base64ToBuffer(keyFile) : null);
+    this.remember(name, db, file);
     return this.status();
   }
 
@@ -117,11 +132,86 @@ export class VaultHost {
    */
   private async reload(settings: Settings): Promise<HostStatus> {
     for (const [name, vault] of this.vaults) {
-      const bytes = await downloadVault(settings, name);
-      const db = await kdbxweb.Kdbx.load(bytes, vault.db.credentials);
-      this.vaults.set(name, { db, entries: readEntries(db) });
+      const file = await downloadVault(settings, name);
+      this.remember(name, await kdbxweb.Kdbx.load(file.bytes.slice(0), vault.db.credentials), file);
     }
     return this.status();
+  }
+
+  /**
+   * Keeps an opened vault with the version it came from.
+   * @param name - The vault file name.
+   * @param db - The opened database.
+   * @param file - The downloaded or saved version.
+   */
+  private remember(name: string, db: kdbxweb.Kdbx, file: VaultFile) {
+    this.vaults.set(name, { db, entries: readEntries(db), bytes: file.bytes, etag: file.etag, writable: file.writable });
+  }
+
+  /**
+   * The editable fields of an entry, for the edit form.
+   * @param vault - The vault file name.
+   * @param id - The entry ID.
+   */
+  private draft(vault: string, id: string): EntryDraft {
+    return readDraft(this.entry(vault, id).entry);
+  }
+
+  /**
+   * The folders a new entry can go to.
+   * @param vault - The vault file name.
+   */
+  private folders(vault: string): FolderOption[] {
+    const open = this.vaults.get(vault);
+    if (!open) throw new HostError('not_unlocked');
+    return listFolders(open.db);
+  }
+
+  /**
+   * Saves a new or changed entry. The change is applied to a fresh copy of the version on the server, encrypted and
+   * written with If-Match. If someone saved in between (checked first with HEAD, so KeePort does not keep a conflict
+   * copy), the newest version is loaded and the change applied again; an edit of an entry that was changed meanwhile
+   * is refused instead of overwritten. Nothing changes in memory until the server accepted the file.
+   * @param settings - The connection settings.
+   * @param name - The vault file name.
+   * @param change - The new or changed entry.
+   */
+  private async save(settings: Settings, name: string, change: EntryChange): Promise<SaveResult> {
+    const open = this.vaults.get(name);
+    if (!open) throw new HostError('not_unlocked');
+    if (!open.writable) throw new HostError('read_only');
+    const credentials = open.db.credentials;
+    /**
+     * Applies the change to one version and writes it.
+     * @param base - The version the change is applied to.
+     */
+    const attempt = async (base: VaultFile) => {
+      const db = await kdbxweb.Kdbx.load(base.bytes.slice(0), credentials);
+      let id: string;
+      try {
+        id = applyChange(db, change);
+      } catch (error) {
+        // Show the entry as it is on the server now, so the user sees the other change.
+        if (error instanceof HostError && error.code === 'entry_conflict') this.remember(name, db, base);
+        throw error;
+      }
+      const bytes = await db.save();
+      const etag = await uploadVault(settings, name, bytes, base.etag);
+      this.remember(name, await kdbxweb.Kdbx.load(bytes.slice(0), credentials), { bytes, etag, writable: true });
+      return id;
+    };
+    let base: VaultFile = { bytes: open.bytes, etag: open.etag, writable: true };
+    if ((await currentETag(settings, name)) !== open.etag) base = await downloadVault(settings, name);
+    let id: string;
+    try {
+      id = await attempt(base);
+    } catch (error) {
+      if (!(error instanceof HostError) || error.code !== 'conflict') throw error;
+      // Someone saved between the check and the upload: once more with the newest version.
+      id = await attempt(await downloadVault(settings, name));
+    }
+    if (!findEntry(this.vaults.get(name)!.db, id)) throw new HostError('unknown', 'saved entry not found');
+    return { status: this.status(), id };
   }
 
   /**
@@ -134,7 +224,7 @@ export class VaultHost {
       for (const entry of open.entries) {
         if (!entry.url) continue;
         const result = matchSite(url, entry.url);
-        if (result) out.push({ ...summarize(vault, entry), match: result.kind, insecurePage: result.insecurePage });
+        if (result) out.push({ ...summarize(vault, entry, open.writable), match: result.kind, insecurePage: result.insecurePage });
       }
     }
     return out.sort(compareMatches);
@@ -148,7 +238,7 @@ export class VaultHost {
     const out: EntrySummary[] = [];
     for (const [vault, open] of this.vaults) {
       for (const entry of open.entries) {
-        if (entryMatchesQuery(entry, query)) out.push(summarize(vault, entry));
+        if (entryMatchesQuery(entry, query)) out.push(summarize(vault, entry, open.writable));
       }
     }
     return out
@@ -192,10 +282,12 @@ export class VaultHost {
  * Describes an entry for the popup, without secrets.
  * @param vault - The vault file name.
  * @param entry - The entry.
+ * @param writable - Whether the vault may be changed.
  */
-function summarize(vault: string, entry: VaultEntry): EntrySummary {
+function summarize(vault: string, entry: VaultEntry, writable: boolean): EntrySummary {
   return {
     vault,
+    writable,
     id: entry.id,
     title: entry.title,
     username: entry.username,

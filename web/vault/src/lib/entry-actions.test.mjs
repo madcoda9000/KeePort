@@ -7,7 +7,7 @@ import { deleteEntries, emptyRecycleBin, isExpired } from './entry-actions.ts';
 import { listFolders } from './groups.ts';
 import { customIconUrl, faviconUrl, openableUrl } from './icons.ts';
 import { createEntry, listEntries } from './kdbx.ts';
-import { generatePassword, passwordEntropyBits, strengthLabel, CHARACTER_SETS } from './password.ts';
+import { generatePassword, passwordEntropyBits, strengthLabel, CHARACTER_SETS } from '../../../shared/kdbx/password.ts';
 
 // Use the browser DOM code path rather than kdbxweb's legacy xmldom constructor options.
 Object.assign(globalThis, { DOMParser, XMLSerializer });

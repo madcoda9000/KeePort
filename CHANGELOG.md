@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.32.0] - 2026-12-04
+
+### Added
+
+- **KeePort Connect: save and edit logins.**
+  - **New login** (+) in the popup with **Take from this page**: username, password and website come from what was typed into the page's login or sign-up form (read only when you click, no new permission). Choose vault and folder; **Generate password** fills in 20 random characters. If the site already has an entry with the same username, the popup offers to update its password instead of creating a duplicate.
+  - **Edit** next to each entry: title, username, password, website, notes and TOTP secret (`otpauth://` address or Base32 secret, stored as other KeePass apps expect; empty removes it). **Take the new password from this page** helps after changing a password on a website. The previous state goes into the entry's history within the vault's limits; folders, tags, attachments and custom fields are left untouched.
+  - Changes are encrypted in the extension and written over WebDAV with `If-Match`. Before writing, the extension checks the current version: if someone saved meanwhile, the change is applied to the newest version (so KeePort keeps no conflict copy); an entry that was changed meanwhile is never overwritten — the popup says so and shows the newest values. Nothing changes in memory until the server accepted the file.
+  - Vaults the app password may only read show no edit buttons.
+
+### Changed
+
+- WebDAV downloads carry `X-KeePort-Access: read` or `read-write`, so the browser extension knows whether it may offer editing; writes are still checked on the server.
+- The password generator and the history limits of entries moved to `web/shared/kdbx`, where the web vault and the browser extension share them; nothing changes in the web vault.
+
 ## [0.31.1] - 2026-12-04
 
 ### Security
@@ -728,6 +743,7 @@ First beta release.
 - Login and setup share a configurable per-IP rate limit; session checks and sign-out are exempt. WebDAV has a separate configurable limit applied before authentication.
 - Admin accounts can only sign in to the Admin console; Vault and WebDAV require a separate user account. Admin sessions are scoped to the Admin API, so existing admins need to sign in again after updating.
 
+[0.32.0]: https://github.com/madcoda9000/KeePort/compare/v0.31.1...v0.32.0
 [0.31.1]: https://github.com/madcoda9000/KeePort/compare/v0.31.0...v0.31.1
 [0.31.0]: https://github.com/madcoda9000/KeePort/compare/v0.30.0...v0.31.0
 [0.30.0]: https://github.com/madcoda9000/KeePort/compare/v0.29.0...v0.30.0

@@ -38,6 +38,8 @@ async function send(settings: Settings, path: string, init: RequestInit): Promis
     case 401: throw new HostError('unauthorized');
     case 403: throw new HostError('forbidden');
     case 404: throw new HostError('not_found');
+    case 412:
+    case 428: throw new HostError('conflict');
     case 429: throw new HostError('rate_limited');
     default: throw new HostError('server', `HTTP ${response.status}`);
   }
@@ -72,12 +74,51 @@ export function parseVaultList(xml: string): string[] {
   return [...names].sort(/** Sorts by name. @param a - One name. @param b - The other name. */ (a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
 }
 
+/** A downloaded vault file with what is needed to write it back. */
+export interface VaultFile {
+  bytes: ArrayBuffer;
+  /** The ETag of this version, for If-Match when saving. */
+  etag: string | null;
+  /** Whether the app password may write the vault (KeePort's X-KeePort-Access header; assumed true if missing). */
+  writable: boolean;
+}
+
 /**
- * Downloads a vault file.
+ * Downloads a vault file with its ETag and whether it may be written.
  * @param settings - The connection settings.
  * @param name - The vault file name.
  */
-export async function downloadVault(settings: Settings, name: string): Promise<ArrayBuffer> {
+export async function downloadVault(settings: Settings, name: string): Promise<VaultFile> {
   const response = await send(settings, encodeURIComponent(name), { method: 'GET' });
-  return response.arrayBuffer();
+  return {
+    bytes: await response.arrayBuffer(),
+    etag: response.headers.get('ETag'),
+    writable: response.headers.get('X-KeePort-Access') !== 'read'
+  };
+}
+
+/**
+ * Reads the current ETag of a vault file without downloading it.
+ * @param settings - The connection settings.
+ * @param name - The vault file name.
+ */
+export async function currentETag(settings: Settings, name: string): Promise<string | null> {
+  const response = await send(settings, encodeURIComponent(name), { method: 'HEAD' });
+  return response.headers.get('ETag');
+}
+
+/**
+ * Writes a vault file, but only if it is still the version with this ETag; a newer version on the server makes it
+ * fail with "conflict" (KeePort then keeps the refused file as a conflict copy for administrators).
+ * @param settings - The connection settings.
+ * @param name - The vault file name.
+ * @param bytes - The encrypted vault.
+ * @param etag - The ETag of the version the change is based on.
+ * @returns The ETag of the new version.
+ */
+export async function uploadVault(settings: Settings, name: string, bytes: ArrayBuffer, etag: string | null): Promise<string | null> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/octet-stream' };
+  if (etag) headers['If-Match'] = etag;
+  const response = await send(settings, encodeURIComponent(name), { method: 'PUT', body: bytes, headers });
+  return response.headers.get('ETag') ?? (await currentETag(settings, name));
 }
