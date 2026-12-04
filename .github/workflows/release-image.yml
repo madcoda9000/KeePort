@@ -45,14 +45,20 @@ jobs:
         run: |
           (cd web/vault && npm ci)
           (cd web/admin && npm ci)
+          (cd web/extension && npm ci)
 
       - name: Frontend tests
-        run: node --test web/vault/src/lib/*.test.mjs web/shared/*.test.mjs web/shared/i18n/*.test.mjs
+        run: node --test web/vault/src/lib/*.test.mjs web/shared/*.test.mjs web/shared/kdbx/*.test.mjs web/shared/i18n/*.test.mjs web/extension/src/lib/*.test.mjs
 
       - name: Lint
         run: |
           (cd web/vault && npm run lint)
           (cd web/admin && npm run lint)
+          (cd web/extension && npm run lint)
+
+      # The browser extension is not part of the image; building it here only proves that it compiles.
+      - name: Build the browser extension
+        run: (cd web/extension && npm run build)
 
   image:
     name: Build and publish image

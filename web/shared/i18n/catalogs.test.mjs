@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 
 const here = dirname(fileURLToPath(import.meta.url));
 /** The folders that hold catalogs, one file per area of the interface. */
-const FOLDERS = [join(here, 'messages'), join(here, '../../vault/src/i18n'), join(here, '../../admin/src/i18n')];
+const FOLDERS = [join(here, 'messages'), join(here, '../../vault/src/i18n'), join(here, '../../admin/src/i18n'), join(here, '../../extension/src/i18n')];
 
 /**
  * Lists the catalog files of a folder; a missing folder has none.

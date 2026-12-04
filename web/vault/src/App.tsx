@@ -29,7 +29,7 @@ import {
 import type { FolderNode } from './lib/groups';
 import { listTemplates, templateStartFields, type TemplateInfo } from './lib/fields';
 import type { AttachmentDraft } from './lib/attachments';
-import { parseOtpSecret, totpCode, totpUri } from './lib/totp';
+import { parseOtpSecret, totpCode, totpUri } from '@shared/kdbx/totp';
 import { getTheme, toggleTheme } from './theme';
 import { cn } from '@/lib/utils';
 import { DEFAULT_EXPIRY_WARNING_DAYS, expiryInMonths, isExpiringSoon } from '@/lib/expiry';

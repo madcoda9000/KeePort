@@ -1,12 +1,12 @@
 // Lists likely untranslated English text in the frontends: JSX text, user-facing attributes and string literals that
 // look like sentences. A helper for review, not a test: it reports candidates, some of which are fine (e.g. "KeePort").
-// Usage: node shared/i18n/find-untranslated.mjs [file or folder ...]   (defaults to vault/src, admin/src, shared)
+// Usage: node shared/i18n/find-untranslated.mjs [file or folder ...]   (defaults to vault/src, admin/src, extension/src, shared)
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const web = join(fileURLToPath(import.meta.url), '../../..');
-const targets = process.argv.slice(2).length ? process.argv.slice(2) : ['vault/src', 'admin/src', 'shared'].map((p) => join(web, p));
+const targets = process.argv.slice(2).length ? process.argv.slice(2) : ['vault/src', 'admin/src', 'extension/src', 'shared'].map((p) => join(web, p));
 const IGNORE_DIRS = new Set(['node_modules', 'ui', 'i18n', 'wordlists', 'dist']);
 const ALLOWED = /^(KeePort|KeePass\w*|WebDAV|TOTP|KDBX|ETag|CSRF|URL|HTTPS?|OK|ID|IP|UTC|Have I Been Pwned)$/;
 

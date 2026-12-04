@@ -56,8 +56,8 @@ Project layout:
 
 ```bash
 dotnet test
-node --test web/vault/src/lib/*.test.mjs web/shared/*.test.mjs web/shared/i18n/*.test.mjs
-(cd web/vault && npm run lint) && (cd web/admin && npm run lint)
+node --test web/vault/src/lib/*.test.mjs web/shared/*.test.mjs web/shared/kdbx/*.test.mjs web/shared/i18n/*.test.mjs web/extension/src/lib/*.test.mjs
+(cd web/vault && npm run lint) && (cd web/admin && npm run lint) && (cd web/extension && npm run lint)
 ./scripts/build-web.sh
 ```
 

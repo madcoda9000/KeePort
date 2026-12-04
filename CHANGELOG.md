@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.31.0] - 2026-12-04
+
+### Added
+
+- **Browser extension "KeePort Connect" (beta)** for Chrome, Edge, Brave and Firefox (Manifest V3, one code base). It opens your vaults like a KeePass app — over WebDAV with an app password — and decrypts them only inside the extension with the master password; nothing from a vault is ever stored.
+  - Unlock one or more vaults (also with a key file, chosen in a small window and never stored), search all of them, and see the entries for the current page.
+  - **Fill** username and password into the login form of the page (also forms driven by JavaScript frameworks and sign-ins with a separate username step), **Fill code** for TOTP, and copy username, password or TOTP code; copied passwords and codes leave the clipboard after 30 seconds.
+  - Phishing protection: only entries whose URL belongs to the same site can be filled — same host, subdomain or the same registrable domain via the Public Suffix List (`tldts`); IP addresses and names without a dot must match exactly. An `http://` page asks before an entry of an `https://` site is filled. Login forms in embedded frames are reported, not filled.
+  - Locks after 15 minutes without use (changeable), when the screen locks, when the last browser window closes — also if the browser keeps running in the background, as Edge does with its startup boost — and when the browser starts. HTTPS only, except `localhost`.
+  - Minimal permissions: no access to websites in general — a page is reached only when the user clicks the icon there (`activeTab`), and the extension asks for access to exactly the KeePort address entered in its settings.
+  - In Chromium the vaults live in an offscreen document (the service worker has no DOM and may be stopped), in Firefox in the background page.
+  - Install from `keeport-connect-chromium-0.31.0.zip` or `keeport-connect-firefox-0.31.0.zip` on the release page; the deployment guide (**Browser extension (beta)**) and the new user manual page explain setup, use and what is stored.
+
+### Changed
+
+- WebDAV leaves out the `WWW-Authenticate` challenge on a wrong app password when the request comes from the browser extension (`X-KeePort-Client: extension`), so the browser shows no sign-in dialog of its own; KeePass apps are unchanged.
+- Web vault: unlocking (the Argon2 setup) and the TOTP code moved to `web/shared/kdbx`, where the extension uses the same code; nothing changes for users.
+- The release workflow also tests, lints and builds the browser extension.
+
 ## [0.30.0] - 2026-11-30
 
 ### Added
@@ -703,6 +722,7 @@ First beta release.
 - Login and setup share a configurable per-IP rate limit; session checks and sign-out are exempt. WebDAV has a separate configurable limit applied before authentication.
 - Admin accounts can only sign in to the Admin console; Vault and WebDAV require a separate user account. Admin sessions are scoped to the Admin API, so existing admins need to sign in again after updating.
 
+[0.31.0]: https://github.com/madcoda9000/KeePort/compare/v0.30.0...v0.31.0
 [0.30.0]: https://github.com/madcoda9000/KeePort/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/madcoda9000/KeePort/compare/v0.28.1...v0.29.0
 [0.28.1]: https://github.com/madcoda9000/KeePort/compare/v0.28.0...v0.28.1

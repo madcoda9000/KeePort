@@ -701,6 +701,25 @@ public class KeePortApiTests : IDisposable
         Assert.Throws<InvalidOperationException>(/* Not an on/off value. */ () => UpdateCheckService.AllowedByServer(Config("maybe")));
     }
 
+    /// <summary>Checks that a wrong app password gets the Basic challenge, except for requests from the browser extension.</summary>
+    [Fact]
+    public async Task WebDav_Leaves_Out_The_Challenge_For_The_Browser_Extension()
+    {
+        await SetupAdminAsync(_admin);
+        var wrong = "Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes("nobody:wrong app password"));
+        using (var app = await SendAsync(_user, new HttpMethod("PROPFIND"), "/webdav/", basic: wrong))
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, app.StatusCode);
+            Assert.NotEmpty(app.Headers.WwwAuthenticate);
+        }
+        using var request = new HttpRequestMessage(new HttpMethod("PROPFIND"), "/webdav/");
+        request.Headers.TryAddWithoutValidation("Authorization", wrong);
+        request.Headers.Add("X-KeePort-Client", "extension");
+        using var extension = await _user.SendAsync(request);
+        Assert.Equal(HttpStatusCode.Unauthorized, extension.StatusCode);
+        Assert.Empty(extension.Headers.WwwAuthenticate);
+    }
+
     /// <summary>A release list that answers with the hand-written sample, or fails when asked to.</summary>
     private sealed class FakeUpdateFeed : IUpdateFeed
     {

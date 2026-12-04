@@ -1,5 +1,6 @@
 import * as kdbxweb from 'kdbxweb';
 import argon2 from 'argon2-browser/dist/argon2-bundled.min.js';
+import { createKdbxUnlock } from '../../../shared/kdbx/unlock.ts';
 import { encodeAttachments, type AttachmentDraft } from './attachments.ts';
 import {
   findTemplate,
@@ -20,41 +21,16 @@ import { requireGroup, rootGroup } from './groups.ts';
 import { backupEntry } from './history.ts';
 import { passwordChangedAt } from './security-report.ts';
 import { customIconUrl } from './icons.ts';
-import { storedOtpValue } from './totp.ts';
+import { storedOtpValue } from '../../../shared/kdbx/totp.ts';
 import messages from '../i18n/lib-kdbx.ts';
 import { translate } from '../../../shared/i18n/core.ts';
 
-let argon2Ready: Promise<void> | null = null;
+// The Argon2 setup and the unlock are shared with the browser extension.
+const unlock = createKdbxUnlock(kdbxweb, argon2);
 
 /** Registers the browser Argon2 implementation once for KDBX operations. */
 export function ensureKdbxCrypto(): Promise<void> {
-  if (!argon2Ready) {
-    argon2Ready = (/** Installs the Argon2 adapter into the KDBX crypto engine. */ async () => {
-      /**
-       * Maps KDBX Argon2 parameters to the browser library and returns the derived bytes.
-       * @param password - The password bytes supplied by KDBX.
-       * @param salt - The salt bytes from the KDBX key derivation settings.
-       * @param memory - The Argon2 memory cost in KiB.
-       * @param iterations - The number of Argon2 passes.
-       * @param length - The requested output size in bytes.
-       * @param parallelism - The number of Argon2 lanes.
-       * @param type - The KDBX Argon2 variant used to select the browser implementation.
-       */
-      kdbxweb.CryptoEngine.setArgon2Impl(async (password, salt, memory, iterations, length, parallelism, type) => {
-        const result = await argon2.hash({
-          pass: new Uint8Array(password),
-          salt: new Uint8Array(salt),
-          time: iterations,
-          mem: memory,
-          hashLen: length,
-          parallelism,
-          type
-        });
-        return result.hash.slice().buffer as ArrayBuffer;
-      });
-    })();
-  }
-  return argon2Ready;
+  return unlock.ensureKdbxCrypto();
 }
 
 export interface EntryEdits {
@@ -233,13 +209,7 @@ export function entryMatches(entry: EntryView, query: string): boolean {
  * @param keyFileBytes - The optional KeePass key file contents, or null if no key file was selected.
  */
 export async function loadVault(bytes: ArrayBuffer, password: string, keyFileBytes: ArrayBuffer | null): Promise<kdbxweb.Kdbx> {
-  await ensureKdbxCrypto();
-  const credentials = new kdbxweb.KdbxCredentials(
-    password ? kdbxweb.ProtectedValue.fromString(password) : null,
-    keyFileBytes
-  );
-  await credentials.ready;
-  return kdbxweb.Kdbx.load(bytes, credentials);
+  return unlock.openKdbx(bytes, password, keyFileBytes);
 }
 
 /**

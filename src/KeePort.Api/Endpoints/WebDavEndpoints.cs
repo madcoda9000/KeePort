@@ -47,7 +47,12 @@ public static class WebDavEndpoints
             if (auth is null)
             {
                 context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-                context.Response.Headers.WWWAuthenticate = "Basic realm=\"KeePort WebDAV\", charset=\"UTF-8\"";
+                // The browser extension handles a wrong app password itself; without the challenge the browser shows no
+                // sign-in dialog of its own. KeePass apps still get it.
+                if (!IsExtensionClient(context.Request))
+                {
+                    context.Response.Headers.WWWAuthenticate = "Basic realm=\"KeePort WebDAV\", charset=\"UTF-8\"";
+                }
                 LogRequest(logger, db, context, null, started);
                 return;
             }
@@ -113,6 +118,11 @@ public static class WebDavEndpoints
             logger.LogWarning(ex, "Could not store the WebDAV request log entry.");
         }
     }
+
+    /// <summary>Tells whether a WebDAV request comes from the KeePort Connect browser extension.</summary>
+    /// <param name="request">The HTTP request.</param>
+    internal static bool IsExtensionClient(HttpRequest request)
+        => string.Equals(request.Headers["X-KeePort-Client"].ToString(), "extension", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Returns null for an empty header value so the log stores a missing value instead of an empty string.</summary>
     /// <param name="value">The header value to check.</param>

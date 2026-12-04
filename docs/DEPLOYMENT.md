@@ -21,7 +21,7 @@
 All paths use the same `docker-compose.yml` and end with the same [first steps in the admin console](#-first-steps-in-the-admin-console). It starts the ready-made image of the release (`amd64` and `arm64`) from GitHub, so nothing has to be built on the NAS. See [the image](#-the-image) for Docker Hub, verifying the image and building it yourself.
 
 > [!IMPORTANT]
-> Always install a **release** (for example `v0.30.0`), not the development branch. The latest version is listed on the [Releases page](https://github.com/madcoda9000/KeePort/releases). The examples below use `v0.30.0`.
+> Always install a **release** (for example `v0.31.0`), not the development branch. The latest version is listed on the [Releases page](https://github.com/madcoda9000/KeePort/releases). The examples below use `v0.31.0`.
 
 ## 🧩 How the pieces fit together
 
@@ -124,8 +124,8 @@ ssh your-user@192.168.1.20
 cd /volume1/docker
 
 # Download and unpack the release
-curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.30.0.tar.gz | tar xz
-mv KeePort-0.30.0 keeport
+curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.31.0.tar.gz | tar xz
+mv KeePort-0.31.0 keeport
 
 # Data folder outside the app folder, writable by the container user (UID 1000)
 sudo mkdir -p /volume1/docker/keeport-data
@@ -226,8 +226,8 @@ docker start keeport
 ssh admin@192.168.1.30
 cd /share/Container
 
-curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.30.0.tar.gz | tar xz
-mv KeePort-0.30.0 keeport
+curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.31.0.tar.gz | tar xz
+mv KeePort-0.31.0 keeport
 
 mkdir -p /share/Container/keeport-data
 chown -R 1000:1000 /share/Container/keeport-data
@@ -287,8 +287,8 @@ For a home server or VPS with Docker Engine and the Compose v2 plugin.
 
 ```bash
 mkdir keeport && cd keeport
-curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.30.0/docker-compose.yml
-curl -fsSL https://raw.githubusercontent.com/madcoda9000/KeePort/v0.30.0/.env.example -o .env
+curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.31.0/docker-compose.yml
+curl -fsSL https://raw.githubusercontent.com/madcoda9000/KeePort/v0.31.0/.env.example -o .env
 docker compose up -d
 docker compose logs keeport | grep -i "setup token"
 ```
@@ -543,6 +543,38 @@ With [e-mail](#-e-mail-optional) set up, two options can be allowed:
 - Every WebDAV request is logged (method, path, status, credential, client IP, `If-Match`, `Depth`, `Destination`, `Overwrite`, size, duration — never passwords or file contents). Admins see the latest 5,000 under **Logs → WebDAV logs**.
 </details>
 
+## 🧩 Browser extension (beta)
+
+*Since 0.31.* **KeePort Connect** fills and copies logins from your vaults in Chrome, Edge, Brave and Firefox. It opens the vaults like a KeePass app: over WebDAV with an app password, and decrypted only inside the extension with your master password.
+
+**1. Create an app password.** In the admin console, **WebDAV credentials → Create**, for the user and a label such as `Laptop – Chrome`. Note the username and password; one app password per browser lets you revoke each on its own, and its requests appear in **Logs → WebDAV logs**.
+
+**2. Install the extension.** Download `keeport-connect-chromium-<version>.zip` or `keeport-connect-firefox-<version>.zip` from the [Releases page](https://github.com/madcoda9000/KeePort/releases) and unpack it. It is not in the browser stores yet.
+
+| Browser | How |
+|---|---|
+| Chrome, Edge, Brave | Open `chrome://extensions` (Edge: `edge://extensions`), turn on **Developer mode**, click **Load unpacked** and choose the unpacked folder. It stays installed after a restart. |
+| Firefox | Open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on…** and choose `manifest.json` in the unpacked folder. Firefox removes it again when it restarts, until a signed version is available. |
+
+**3. Set it up.** Click the KeePort Connect icon → **Open settings**, enter the address of your web vault (e.g. `https://vault.example.com`), the WebDAV username and the app password, and click **Test connection**. The browser asks once for permission to reach exactly this address — the extension has no access to other sites. Choose the vault to unlock first and click **Save**.
+
+**4. Use it.** On a login page, click the icon, enter the master password of the vault (with a key file: **Unlock with a key file…** opens a small window) and click **Fill** next to the matching entry. **Fill code** fills the current TOTP code; the copy buttons copy the username, the password or the TOTP code.
+
+What to know:
+
+- **HTTPS only.** The extension refuses plain `http://` addresses (except `localhost`), because the app password would travel unencrypted.
+- **What is stored:** the address, the WebDAV username and the app password, in the extension's storage of this browser profile — like a KeePass app stores them. The master password and key files are never stored; the decrypted vault exists only in the extension's memory.
+- **Locking:** after 15 minutes without use (changeable in the settings), when the screen locks and when the last browser window closes — also if the browser keeps running in the background, as Edge does with its startup boost. Copied passwords and codes leave the clipboard after 30 seconds (changeable), as long as the browser allows it.
+- **Which entries fit a page:** the entry's URL must belong to the same site — the same host, a subdomain or the same registrable domain (`accounts.google.com` fits `https://google.com`, `google.com.evil.example` does not). IP addresses and names without a dot must match exactly, including the port. On an `http://` page the extension asks before filling an entry of an `https://` site. Search finds all entries, but only matching ones can be filled.
+- **The extension reaches a page only when you click its icon there** (`activeTab`); it never reads pages on its own and never submits a form.
+- **Not yet:** filling logins inside embedded frames (the popup says so; copying still works), saving new logins, and editing entries.
+
+<details>
+<summary><b>For maintainers: a permanently installable Firefox version</b></summary>
+
+Firefox installs add-ons permanently only when Mozilla signed them. Without publishing it in the store, an **unlisted** signature works: sign in at [addons.mozilla.org/developers](https://addons.mozilla.org/developers/), choose **Submit a New Add-on → On your own**, upload `keeport-connect-firefox-<version>.zip` and download the signed `.xpi` after the automatic review. Attach it to the GitHub release; users install it by opening the file in Firefox.
+</details>
+
 ## 🔄 Updating
 
 Read the [changelog](../CHANGELOG.md) and make a [backup](#-backup--restore) first. Your `.env` and data are kept.
@@ -554,7 +586,7 @@ Since 0.29, KeePort tells administrators about a new version itself: after signi
 ```bash
 cd /volume1/docker                         # QNAP: cd /share/Container
 sudo bash keeport/scripts/keeport-update.sh          # latest release
-sudo bash keeport/scripts/keeport-update.sh v0.30.0   # or a specific one
+sudo bash keeport/scripts/keeport-update.sh v0.31.0   # or a specific one
 ```
 
 On QNAP, prefix the command with `BASE_DIR=/share/Container`. The script:
@@ -576,8 +608,8 @@ It never deletes anything — it prints the cleanup commands at the end. If `.en
 ```bash
 cd /volume1/docker                # QNAP: cd /share/Container
 mv keeport keeport-old
-curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.30.0.tar.gz | tar xz
-mv KeePort-0.30.0 keeport
+curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.31.0.tar.gz | tar xz
+mv KeePort-0.31.0 keeport
 cp keeport-old/.env keeport/
 cd keeport
 sudo docker compose up -d         # QNAP: without sudo
@@ -590,11 +622,11 @@ Delete `keeport-old` once everything works. If you installed via Container Manag
 
 ```bash
 cd keeport
-curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.30.0/docker-compose.yml   # .env stays
+curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.31.0/docker-compose.yml   # .env stays
 docker compose up -d
 ```
 
-If you cloned the repository and build yourself: `git fetch --tags && git checkout v0.30.0 && docker compose up -d --build`.
+If you cloned the repository and build yourself: `git fetch --tags && git checkout v0.31.0 && docker compose up -d --build`.
 
 ## 📦 The image
 
@@ -605,12 +637,12 @@ Each release is published as a ready-made image for `linux/amd64` and `linux/arm
 | GitHub (default) | `ghcr.io/madcoda9000/keeport` | no download limits |
 | Docker Hub | `docker.io/madcoda9000/keeport` | also found by the Synology Container Manager registry search |
 
-Tags: the exact version (`0.30.0`), the newest patch of a minor version (`0.30`) and `latest`. `docker-compose.yml` names the exact version of its release, so an update never happens by accident. To use Docker Hub, set `KEEPORT_IMAGE=docker.io/madcoda9000/keeport` in `.env`.
+Tags: the exact version (`0.31.0`), the newest patch of a minor version (`0.31`) and `latest`. `docker-compose.yml` names the exact version of its release, so an update never happens by accident. To use Docker Hub, set `KEEPORT_IMAGE=docker.io/madcoda9000/keeport` in `.env`.
 
 **Verify an image.** GitHub keeps a signed record of the commit and workflow each image was built from. With the [GitHub CLI](https://cli.github.com/):
 
 ```bash
-gh attestation verify oci://ghcr.io/madcoda9000/keeport:0.30.0 -R madcoda9000/KeePort
+gh attestation verify oci://ghcr.io/madcoda9000/keeport:0.31.0 -R madcoda9000/KeePort
 ```
 
 The digest is the same on both registries, so the check also covers the Docker Hub image.
