@@ -169,6 +169,7 @@ Leave everything else unticked. Tick all three certifications:
 | Licence | MIT |
 | Privacy policy | Paste the text of `../PRIVACY.md` (AMO stores it as text, not as a link) |
 | Requires payment / non-free | No |
+| Compatibility | **Firefox only** — untick "Firefox for Android": the extension uses the `windows` and `idle` APIs, which Android does not have |
 
 ### Source code
 
@@ -190,6 +191,12 @@ Answer "Yes" to "Do you need to submit source code?" (the code is bundled and mi
 > Guide: https://github.com/madcoda9000/KeePort/wiki/Browser-Extension
 >
 > Permissions: the host permission is optional and requested only for the single address of the user's own KeePort server. `scripting` with `activeTab` runs a function in the current tab only when the user clicks "Fill" or "Take from this page".
+>
+> About the validator warnings:
+> - `offscreen.*` in background.js: the same background script serves Chromium and Firefox. The offscreen calls run only in Chromium; in Firefox the background page holds the vaults itself and that branch is never reached (see `usesOffscreen` in src/background.ts).
+> - innerHTML in assets/react-*.js: React DOM's own code (used for dangerouslySetInnerHTML and SVG in old browsers). The extension's code never sets innerHTML or uses dangerouslySetInnerHTML.
+> - Function constructor in assets/vault-host-*.js: `Function("return this")` in the prebuilt bundle of kdbxweb 2.1.1, a webpack fallback that runs only when globalThis does not exist, which never happens in Firefox 140+. The extension's CSP does not allow 'unsafe-eval' anyway.
+> - The warning about Firefox for Android and `data_collection_permissions`: the add-on is not offered for Android.
 
 ---
 

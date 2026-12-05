@@ -55,7 +55,8 @@ const firefox = {
   browser_specific_settings: {
     gecko: {
       id: 'keeport-connect@madcoda9000.github.io',
-      strict_min_version: '128.0',
+      // 140 is the first version that knows data_collection_permissions (and the current ESR).
+      strict_min_version: '140.0',
       // KeePort Connect sends nothing to the developer or third parties; it talks only to the user's own KeePort.
       data_collection_permissions: { required: ['none'] }
     }

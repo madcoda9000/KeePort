@@ -21,7 +21,7 @@
 All paths use the same `docker-compose.yml` and end with the same [first steps in the admin console](#-first-steps-in-the-admin-console). It starts the ready-made image of the release (`amd64` and `arm64`) from GitHub, so nothing has to be built on the NAS. See [the image](#-the-image) for Docker Hub, verifying the image and building it yourself.
 
 > [!IMPORTANT]
-> Always install a **release** (for example `v0.32.3`), not the development branch. The latest version is listed on the [Releases page](https://github.com/madcoda9000/KeePort/releases). The examples below use `v0.32.3`.
+> Always install a **release** (for example `v0.32.4`), not the development branch. The latest version is listed on the [Releases page](https://github.com/madcoda9000/KeePort/releases). The examples below use `v0.32.4`.
 
 ## 🧩 How the pieces fit together
 
@@ -124,8 +124,8 @@ ssh your-user@192.168.1.20
 cd /volume1/docker
 
 # Download and unpack the release
-curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.32.3.tar.gz | tar xz
-mv KeePort-0.32.3 keeport
+curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.32.4.tar.gz | tar xz
+mv KeePort-0.32.4 keeport
 
 # Data folder outside the app folder, writable by the container user (UID 1000)
 sudo mkdir -p /volume1/docker/keeport-data
@@ -226,8 +226,8 @@ docker start keeport
 ssh admin@192.168.1.30
 cd /share/Container
 
-curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.32.3.tar.gz | tar xz
-mv KeePort-0.32.3 keeport
+curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.32.4.tar.gz | tar xz
+mv KeePort-0.32.4 keeport
 
 mkdir -p /share/Container/keeport-data
 chown -R 1000:1000 /share/Container/keeport-data
@@ -287,8 +287,8 @@ For a home server or VPS with Docker Engine and the Compose v2 plugin.
 
 ```bash
 mkdir keeport && cd keeport
-curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.32.3/docker-compose.yml
-curl -fsSL https://raw.githubusercontent.com/madcoda9000/KeePort/v0.32.3/.env.example -o .env
+curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.32.4/docker-compose.yml
+curl -fsSL https://raw.githubusercontent.com/madcoda9000/KeePort/v0.32.4/.env.example -o .env
 docker compose up -d
 docker compose logs keeport | grep -i "setup token"
 ```
@@ -554,7 +554,7 @@ With [e-mail](#-e-mail-optional) set up, two options can be allowed:
 | Browser | How |
 |---|---|
 | Chrome, Edge, Brave | Open `chrome://extensions` (Edge: `edge://extensions`), turn on **Developer mode**, click **Load unpacked** and choose the unpacked folder. It stays installed after a restart. |
-| Firefox | Open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on…** and choose `manifest.json` in the unpacked folder. Firefox removes it again when it restarts, until a signed version is available. |
+| Firefox 140 or newer (desktop) | Open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on…** and choose `manifest.json` in the unpacked folder. Firefox removes it again when it restarts, until a signed version is available. |
 
 **3. Set it up.** Click the KeePort Connect icon → **Open settings**, enter the address of your web vault (e.g. `https://vault.example.com`), the WebDAV username and the app password, and click **Test connection**. The browser asks once for permission to reach exactly this address — the extension has no access to other sites. Choose the vault to unlock first and click **Save**.
 
@@ -589,7 +589,7 @@ Since 0.29, KeePort tells administrators about a new version itself: after signi
 ```bash
 cd /volume1/docker                         # QNAP: cd /share/Container
 sudo bash keeport/scripts/keeport-update.sh          # latest release
-sudo bash keeport/scripts/keeport-update.sh v0.32.3   # or a specific one
+sudo bash keeport/scripts/keeport-update.sh v0.32.4   # or a specific one
 ```
 
 On QNAP, prefix the command with `BASE_DIR=/share/Container`. The script:
@@ -611,8 +611,8 @@ It never deletes anything — it prints the cleanup commands at the end. If `.en
 ```bash
 cd /volume1/docker                # QNAP: cd /share/Container
 mv keeport keeport-old
-curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.32.3.tar.gz | tar xz
-mv KeePort-0.32.3 keeport
+curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.32.4.tar.gz | tar xz
+mv KeePort-0.32.4 keeport
 cp keeport-old/.env keeport/
 cd keeport
 sudo docker compose up -d         # QNAP: without sudo
@@ -625,11 +625,11 @@ Delete `keeport-old` once everything works. If you installed via Container Manag
 
 ```bash
 cd keeport
-curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.32.3/docker-compose.yml   # .env stays
+curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.32.4/docker-compose.yml   # .env stays
 docker compose up -d
 ```
 
-If you cloned the repository and build yourself: `git fetch --tags && git checkout v0.32.3 && docker compose up -d --build`.
+If you cloned the repository and build yourself: `git fetch --tags && git checkout v0.32.4 && docker compose up -d --build`.
 
 ## 📦 The image
 
@@ -640,12 +640,12 @@ Each release is published as a ready-made image for `linux/amd64` and `linux/arm
 | GitHub (default) | `ghcr.io/madcoda9000/keeport` | no download limits |
 | Docker Hub | `docker.io/madcoda9000/keeport` | also found by the Synology Container Manager registry search |
 
-Tags: the exact version (`0.32.3`), the newest patch of a minor version (`0.32`) and `latest`. `docker-compose.yml` names the exact version of its release, so an update never happens by accident. To use Docker Hub, set `KEEPORT_IMAGE=docker.io/madcoda9000/keeport` in `.env`.
+Tags: the exact version (`0.32.4`), the newest patch of a minor version (`0.32`) and `latest`. `docker-compose.yml` names the exact version of its release, so an update never happens by accident. To use Docker Hub, set `KEEPORT_IMAGE=docker.io/madcoda9000/keeport` in `.env`.
 
 **Verify an image.** GitHub keeps a signed record of the commit and workflow each image was built from. With the [GitHub CLI](https://cli.github.com/):
 
 ```bash
-gh attestation verify oci://ghcr.io/madcoda9000/keeport:0.32.3 -R madcoda9000/KeePort
+gh attestation verify oci://ghcr.io/madcoda9000/keeport:0.32.4 -R madcoda9000/KeePort
 ```
 
 The digest is the same on both registries, so the check also covers the Docker Hub image.
