@@ -5,7 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.32.1] - 2026-12-05
+## [0.32.2] - 2026-12-05
+
+### Added
+
+- **KeePort Connect: ready for the Chrome Web Store and addons.mozilla.org.**
+  - Privacy policy of the extension in [`web/extension/PRIVACY.md`](web/extension/PRIVACY.md): it talks only to your own KeePort server, stores only the address, WebDAV username and app password in the browser, and collects nothing.
+  - Store texts in English, German and French, permission justifications, reviewer notes and store images in [`web/extension/store`](web/extension/store/listing.md).
+  - Source package for Mozilla's review, `keeport-connect-source-<version>.zip`, with build steps in [`web/extension/BUILD.md`](web/extension/BUILD.md).
+
+### Changed
+
+- The extension ZIPs are reproducible: sorted file names, fixed times and permissions, so a build from the source package is byte-identical to the released one.
+- The release workflow builds the extension packages and the source package itself and creates the GitHub release with the changelog section as notes, after the image passed its start test.
+
 
 ### Fixed
 
@@ -753,6 +766,7 @@ First beta release.
 - Login and setup share a configurable per-IP rate limit; session checks and sign-out are exempt. WebDAV has a separate configurable limit applied before authentication.
 - Admin accounts can only sign in to the Admin console; Vault and WebDAV require a separate user account. Admin sessions are scoped to the Admin API, so existing admins need to sign in again after updating.
 
+[0.32.2]: https://github.com/madcoda9000/KeePort/compare/v0.32.1...v0.32.2
 [0.32.1]: https://github.com/madcoda9000/KeePort/compare/v0.32.0...v0.32.1
 [0.32.0]: https://github.com/madcoda9000/KeePort/compare/v0.31.1...v0.32.0
 [0.31.1]: https://github.com/madcoda9000/KeePort/compare/v0.31.0...v0.31.1

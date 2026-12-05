@@ -192,3 +192,46 @@ jobs:
             [ "$status" = healthy ] || { docker logs smoke; exit 1; }
             docker rm -f smoke >/dev/null
           done
+
+  release:
+    name: GitHub release with the browser extension
+    needs: smoke
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+
+      # The same steps as in BUILD.md; the ZIPs are reproducible, so addons.mozilla.org gets the same bytes from the
+      # source package.
+      - name: Build the extension and the source package
+        run: |
+          cd web/extension
+          npm ci
+          npm run build
+          node scripts/source-package.mjs
+          sha256sum dist/*.zip | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # Creates the release with the CHANGELOG section as notes, or adds the packages to one that already exists.
+      - name: Create the release or attach the packages
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          version="${TAG#v}"
+          files=(web/extension/dist/keeport-connect-{chromium,firefox,source}-"$version".zip)
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${files[@]}" --clobber -R "$GITHUB_REPOSITORY"
+          else
+            awk -v v="$version" '$0 ~ "^## \\[" v "\\]" {f=1; next} /^## \[/ {f=0} f' CHANGELOG.md > notes.md
+            [ -s notes.md ] || { echo "No CHANGELOG section for $version"; exit 1; }
+            gh release create "$TAG" "${files[@]}" --title "$TAG" --notes-file notes.md --verify-tag -R "$GITHUB_REPOSITORY"
+          fi
