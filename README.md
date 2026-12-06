@@ -23,7 +23,7 @@
 </div>
 
 > [!NOTE]
-> KeePort is in **beta** (`v0.32.4`). Keep regular backups of your `.kdbx` files and of the `/data` volume.
+> KeePort is in **beta** (`v0.33.0`). Set a backup passphrase so KeePort backs up your data every day, and keep copies of the backups on another device.
 >
 > The **[user manual](https://github.com/madcoda9000/KeePort/wiki)** in the wiki explains every page of the admin console and the web vault step by step.
 
@@ -58,13 +58,14 @@ Generic cloud drives and plain WebDAV shares (like Nextcloud) treat `.kdbx` file
 | **Per-vault permissions** | Assign `read` or `read-write` access per user and vault across the web vault, API and WebDAV, with revocable per-device WebDAV app passwords. |
 | **Conflict-safe saves** | ETag and revision checks prevent silent overwrites; conflicting edits are preserved as admin-only conflict copies alongside 30 server-side vault snapshots. |
 | **Encrypted secret links** | Share single entries externally via browser-encrypted, time- and view-limited links (optional password or e-mail PIN) — disabled until allowed per user and vault by an admin. |
-| **Browser extension (beta)** | *KeePort Connect* for Chrome, Edge, Brave and Firefox fills, copies, saves and edits logins and TOTP codes on the matching site, decrypting vaults only inside the extension ([setup](docs/DEPLOYMENT.md#-browser-extension-beta)). |
+| **Browser extension (beta)** | *KeePort Connect* for Chrome, Edge, Brave and Firefox fills, copies, saves and edits logins and TOTP codes on the matching site, decrypting vaults only inside the extension ([Chrome Web Store](https://chromewebstore.google.com/detail/keeport-connect/ffjhbcoajeocklbenmjalhmbjiadcikg), [setup](docs/DEPLOYMENT.md#-browser-extension-beta)). |
 
 ### 🔒 Security & Administration
 | | |
 |---|---|
 | **Passkeys & 2FA** | Passwordless sign-in via WebAuthn passkeys, TOTP authenticator apps or e-mail codes with recovery codes; enforceable by admins. |
-| **Admin console** | Dashboard for storage, sign-ins and WebDAV request logs; manage users, vaults, permissions, rate limits and backups. |
+| **Admin console** | Dashboard for storage, sign-ins, backups and WebDAV request logs; manage users, vaults, permissions, rate limits and backups. |
+| **Encrypted backups & restore** | Daily backup of all data — accounts, vaults with versions, settings, audit and WebDAV logs — into one AES-256-GCM file protected by your passphrase, checked weekly; a restore wizard shows what would be added, overwritten or removed and restores everything or just single accounts and vaults ([details](docs/DEPLOYMENT.md#-backup--restore)). |
 | **Audit log & alerts** | Filterable, CSV-exportable audit trail of all admin and login events, optional SMTP notifications/invites and in-app GitHub release alerts. |
 | **Crash-safe & self-contained** | Single Docker image with atomic writes (`temp → fsync → rename`), separate HTTPS admin port and UI in English, German and French. |
 
@@ -150,25 +151,27 @@ Generic cloud drives and plain WebDAV shares (like Nextcloud) treat `.kdbx` file
 mkdir keeport && cd keeport
 
 # Two files of the latest release - the ready-made image is downloaded from GitHub
-curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.32.4/docker-compose.yml
-curl -fsSL https://raw.githubusercontent.com/madcoda9000/KeePort/v0.32.4/.env.example -o .env
+curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.33.0/docker-compose.yml
+curl -fsSL https://raw.githubusercontent.com/madcoda9000/KeePort/v0.33.0/.env.example -o .env
 docker compose up -d
 
 # One-time token for creating the first administrator
 docker compose logs keeport | grep -i "setup token"
 ```
 
-The image is published for every release on GitHub (`ghcr.io/madcoda9000/keeport`) and [Docker Hub](https://hub.docker.com/r/madcoda9000/keeport) (`madcoda9000/keeport`), with the tags `0.32.4`, `0.32` and `latest`. To use Docker Hub, set `KEEPORT_IMAGE=docker.io/madcoda9000/keeport` in `.env`. Every image carries a signed record of the commit it was built from:
+For the daily encrypted backups, set `KEEPORT_BACKUP_PASSPHRASE` (at least 16 characters) and `TZ` in `.env` and run `docker compose up -d` again ([details](docs/DEPLOYMENT.md#-backup--restore)).
+
+The image is published for every release on GitHub (`ghcr.io/madcoda9000/keeport`) and [Docker Hub](https://hub.docker.com/r/madcoda9000/keeport) (`madcoda9000/keeport`), with the tags `0.33.0`, `0.32` and `latest`. To use Docker Hub, set `KEEPORT_IMAGE=docker.io/madcoda9000/keeport` in `.env`. Every image carries a signed record of the commit it was built from:
 
 ```bash
-gh attestation verify oci://ghcr.io/madcoda9000/keeport:0.32.4 -R madcoda9000/KeePort
+gh attestation verify oci://ghcr.io/madcoda9000/keeport:0.33.0 -R madcoda9000/KeePort
 ```
 
 <details>
 <summary><b>Prefer to build the image yourself?</b></summary>
 
 ```bash
-git clone --branch v0.32.4 https://github.com/madcoda9000/KeePort.git
+git clone --branch v0.33.0 https://github.com/madcoda9000/KeePort.git
 cd KeePort
 cp .env.example .env
 docker compose up -d --build
@@ -198,15 +201,15 @@ Open the admin console with **`https://`**. Your browser warns once about the se
 ```bash
 cd keeport
 # Replace docker-compose.yml with the one of the release you want (see the Releases page); .env stays
-curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.32.4/docker-compose.yml
+curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.33.0/docker-compose.yml
 docker compose up -d
 ```
 
-If you build it yourself: `git fetch --tags && git checkout v0.32.4 && docker compose up -d --build`.
+If you build it yourself: `git fetch --tags && git checkout v0.33.0 && docker compose up -d --build`.
 
 On a NAS, the update script does all of this for you, including a backup and an automatic rollback: `sudo bash keeport/scripts/keeport-update.sh` ([details](docs/DEPLOYMENT.md#-updating)).
 
-Your data stays in the `keeport-data` volume (or the folder set in `KEEPORT_DATA`; **Admin → Settings → Data storage** shows which). Read the [changelog](CHANGELOG.md) before updating and [make a backup](docs/DEPLOYMENT.md#-backup--restore) first. NAS update steps are in the [deployment guide](docs/DEPLOYMENT.md#-updating).
+Your data stays in the `keeport-data` volume (or the folder set in `KEEPORT_DATA`; **Admin → Settings → Data storage** shows which). Read the [changelog](CHANGELOG.md) before updating and [make a backup](docs/DEPLOYMENT.md#-backup--restore) first (**Admin → Settings → Backups → Back up now**). NAS update steps are in the [deployment guide](docs/DEPLOYMENT.md#-updating).
 
 ## 🧩 How it works
 
@@ -264,6 +267,7 @@ Setup instructions per client are in the [deployment guide](docs/DEPLOYMENT.md#-
 - **Two-factor sign-in:** passkeys (WebAuthn, phishing-resistant), optional or required TOTP or e-mail codes; TOTP secrets are encrypted at rest, a code works only once, recovery codes are stored as hashes.
 - **Explicit proxy trust:** client addresses from `X-Forwarded-For` are only accepted from reverse proxies you list; catch-all entries are refused.
 - **Admin isolation:** admin endpoints only answer on the admin port, which is served over HTTPS with a self-signed certificate created on first start.
+- **Encrypted backups:** backup files are encrypted with AES-256-GCM under a key derived from your passphrase with Argon2id; the passphrase comes from the environment and is never stored by KeePort, and the file header names no users or vaults. Restoring needs the account password, keeps the signed-in administrator and backs up the current state first.
 - **Privacy-aware logging:** WebDAV logs record method, path, status and headers such as `If-Match`; the audit log records who did what to which user, vault or setting — never passwords, tokens or file contents.
 - **Outside contact only on request:** website icons and the breach check are off until a user turns them on. The one automatic contact is the update check: twice a day the server asks `api.github.com` for KeePort's release list — GitHub sees the server's IP address, not the version, users or vaults — and administrators can turn it off (`KEEPORT_UPDATE_CHECK=false` turns it off for good). Icon downloads by the server reach public HTTPS sites only — addresses in your network, loopback and reserved ranges are refused, also after redirects — and can be turned off with `KEEPORT_FAVICON_DOWNLOAD=false`.
 - **Browser hardening:** a strict Content-Security-Policy, copied secrets cleared from the clipboard after 30 seconds (configurable) and when the vault locks, and auto-lock when the tab stays in the background.
@@ -330,7 +334,7 @@ docs/                     Deployment guide and images
 
 ## 🗺️ Roadmap
 
-- **Browser extension, next steps** — publishing in the Chrome Web Store and on addons.mozilla.org, filling inside embedded frames.
+- **Browser extension, next steps** — publishing on addons.mozilla.org (in review), filling inside embedded frames, keyboard shortcuts.
 
 Ideas and bug reports are welcome in the [issue tracker](https://github.com/madcoda9000/KeePort/issues); how to help with code and translations is described in [CONTRIBUTING.md](CONTRIBUTING.md). Please report security problems privately as described in [SECURITY.md](SECURITY.md), never in a public issue.
 

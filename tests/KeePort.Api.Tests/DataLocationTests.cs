@@ -30,6 +30,24 @@ public class DataLocationTests
         Assert.False(info.NeedsAttention);
     }
 
+    /// <summary>
+    /// Folders on the same Synology volume share a device ID even though neither path contains the other; a folder on
+    /// another volume has another one. The backup page warns only in the first case.
+    /// </summary>
+    [Fact]
+    public void Reports_The_Device_Of_A_Mount()
+    {
+        var mountInfo = Root +
+            "1335 1079 0:45 /docker/keeport-data /data rw,relatime - btrfs /dev/mapper/cachedev_0 rw\n" +
+            "1336 1079 0:45 /backup/keeport /backups rw,relatime - btrfs /dev/mapper/cachedev_0 rw\n" +
+            "1337 1079 0:51 /keeport /other rw,relatime - btrfs /dev/mapper/cachedev_1 rw\n";
+        var data = DataLocation.Detect(mountInfo, "/data", inDocker: true);
+        Assert.Equal("0:45", data.Device);
+        Assert.Equal(data.Device, DataLocation.Detect(mountInfo, "/backups", inDocker: true).Device);
+        Assert.NotEqual(data.Device, DataLocation.Detect(mountInfo, "/other", inDocker: true).Device);
+        Assert.Null(DataLocation.Detect(mountInfo, "/missing", inDocker: true).Device);
+    }
+
     /// <summary>Verifies that a data directory without its own mount is reported inside Docker only.</summary>
     [Fact]
     public void Detects_Missing_Mount_Only_Inside_Docker()

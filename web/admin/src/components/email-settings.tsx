@@ -34,12 +34,13 @@ type Draft = {
   warnStorage: boolean;
   warnDiskSpace: boolean;
   warnUpdate: boolean;
+  warnBackup: boolean;
   logDays: string;
 };
 
-type WarningKey = 'warnFailedSignIns' | 'warnCertificate' | 'warnStorage' | 'warnDiskSpace' | 'warnUpdate';
+type WarningKey = 'warnFailedSignIns' | 'warnCertificate' | 'warnStorage' | 'warnDiskSpace' | 'warnBackup' | 'warnUpdate';
 
-const WARNINGS: readonly WarningKey[] = ['warnFailedSignIns', 'warnCertificate', 'warnStorage', 'warnDiskSpace', 'warnUpdate'];
+const WARNINGS: readonly WarningKey[] = ['warnFailedSignIns', 'warnCertificate', 'warnStorage', 'warnDiskSpace', 'warnBackup', 'warnUpdate'];
 
 /** The usual port of each connection security, filled in when the security changes and the port was the default of another. */
 const DEFAULT_PORTS: Record<Security, number> = { starttls: 587, ssl: 465, none: 25 };
@@ -64,6 +65,7 @@ function toDraft(settings: EmailSettings): Draft {
     warnStorage: settings.warnStorage,
     warnDiskSpace: settings.warnDiskSpace,
     warnUpdate: settings.warnUpdate ?? true,
+    warnBackup: settings.warnBackup ?? true,
     logDays: String(settings.logRetentionDays ?? 30)
   };
 }
@@ -167,6 +169,7 @@ export function EmailSettingsPanel() {
       warnStorage: draft.warnStorage,
       warnDiskSpace: draft.warnDiskSpace,
       warnUpdate: draft.warnUpdate,
+      warnBackup: draft.warnBackup,
       logRetentionDays
     };
     setBusy('save');

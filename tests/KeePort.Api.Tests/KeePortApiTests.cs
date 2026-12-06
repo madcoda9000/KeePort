@@ -13,7 +13,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace KeePort.Api.Tests;
 
-public class KeePortApiTests : IDisposable
+public partial class KeePortApiTests : IDisposable
 {
     private const string AdminAuthPath = "/api/admin/auth";
     private const string RateLimitsPath = "/api/admin/settings/rate-limits";

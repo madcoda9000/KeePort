@@ -6,13 +6,15 @@ namespace KeePort.Api.Services;
 /// <summary>
 /// Checks every 10 minutes for situations administrators should know about and e-mails every active administrator with
 /// a confirmed address: many failed sign-ins (at most hourly), an admin certificate that expires within 30 days, data
-/// outside a host folder (weekly) and low disk space (daily). Each warning can be turned off in the e-mail settings.
+/// outside a host folder (weekly), low disk space (daily) and no successful backup for two days (daily). Each warning
+/// can be turned off in the e-mail settings.
 /// </summary>
 /// <param name="db">The SQLite store for KeePort metadata.</param>
 /// <param name="queue">The e-mail queue.</param>
 /// <param name="settings">The e-mail settings with the warning switches.</param>
 /// <param name="server">Server facts such as the admin certificate's expiry.</param>
 /// <param name="storage">Where the data lives.</param>
+/// <param name="backupOptions">Whether backups are set up.</param>
 /// <param name="logger">The container log.</param>
 public sealed class AdminWarningService(
     KeePortDb db,
@@ -20,6 +22,7 @@ public sealed class AdminWarningService(
     EmailSettingsService settings,
     ServerInfo server,
     DataStorageInfo storage,
+    KeePort.Api.Services.Backup.BackupOptions backupOptions,
     ILogger<AdminWarningService> logger) : BackgroundService
 {
     /// <summary>Failed sign-ins within this window trigger a warning.</summary>
@@ -27,6 +30,9 @@ public sealed class AdminWarningService(
 
     /// <summary>How many failed sign-ins within the window trigger a warning.</summary>
     public const int FailedSignInThreshold = 10;
+
+    /// <summary>How long without a successful backup triggers a warning.</summary>
+    public static readonly TimeSpan BackupMissingAfter = TimeSpan.FromDays(2);
 
     /// <summary>Runs the checks after a short delay and then every 10 minutes until the app stops.</summary>
     /// <param name="stoppingToken">Signals that the app is stopping.</param>
@@ -93,6 +99,16 @@ public sealed class AdminWarningService(
             Warn("storage", TimeSpan.FromDays(7), now, EmailTemplates.Kinds.WarnStorage, new Dictionary<string, string>());
         }
 
+        if (current.WarnBackup && backupOptions.PassphraseState == KeePort.Api.Services.Backup.BackupPassphraseState.Ok && BackupMissingSince(now) is { } since)
+        {
+            Warn("backup", TimeSpan.FromDays(1), now, EmailTemplates.Kinds.WarnBackupMissing, new Dictionary<string, string>
+            {
+                ["days"] = Math.Max(2, (int)Math.Floor((now - since).TotalDays)).ToString(CultureInfo.InvariantCulture),
+                ["last"] = EmailTemplates.FormatTime(since),
+                ["time"] = db.GetBackupSettings().Time
+            });
+        }
+
         if (current.WarnDiskSpace && LowDiskSpace(out var free, out var total))
         {
             Warn("disk", TimeSpan.FromDays(1), now, EmailTemplates.Kinds.WarnDiskSpace, new Dictionary<string, string>
@@ -127,6 +143,20 @@ public sealed class AdminWarningService(
             queue.Enqueue(kind, admin.Email!, admin.Language, values);
         }
         db.SetState(stateKey, now.ToString("O"));
+    }
+
+    /// <summary>
+    /// Returns since when there has been no successful backup, if that is longer than <see cref="BackupMissingAfter"/>:
+    /// the time of the last successful backup, or of the first attempt when none ever worked. Null when all is well or
+    /// when backups have never been tried yet (the first one runs at the next scheduled time).
+    /// </summary>
+    /// <param name="now">The current time.</param>
+    private DateTimeOffset? BackupMissingSince(DateTimeOffset now)
+    {
+        var runs = db.ListBackupRuns(500).Where(/* Backup runs only. */ r => r.Kind == "backup").ToList();
+        var lastSuccess = runs.FirstOrDefault(/* Worked. */ r => r.Success == true);
+        var since = lastSuccess?.FinishedAt ?? runs.LastOrDefault()?.StartedAt;
+        return since is { } time && now - time > BackupMissingAfter ? time : null;
     }
 
     /// <summary>Reads the disk space where the data is stored; low means under 1 GB or under 5 % free.</summary>

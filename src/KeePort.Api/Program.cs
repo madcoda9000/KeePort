@@ -5,6 +5,7 @@ using KeePort.Api.Data;
 using KeePort.Api.Endpoints;
 using KeePort.Api.Security;
 using KeePort.Api.Services;
+using KeePort.Api.Services.Backup;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -40,6 +41,9 @@ if (AdminCommands.IsCommand(args))
     Environment.Exit(AdminCommands.Run(args, builder.Configuration, Console.Out));
 }
 
+// A restore started in the admin console is applied now, before the database, keys and certificate are used.
+RestoreApplier.ApplyPending(builder.Configuration, dataDir, Console.Out);
+
 // Where /data comes from (host folder, Docker volume or not mounted), detected once at startup.
 var dataStorage = DataLocation.DetectCurrent(dataDir);
 builder.Services.AddSingleton(dataStorage);
@@ -69,6 +73,10 @@ builder.Services.AddSingleton<IFaviconFetcher, FaviconFetcher>();
 builder.Services.AddSingleton<IUpdateFeed, GitHubUpdateFeed>();
 builder.Services.AddSingleton<UpdateCheckService>();
 builder.Services.AddHostedService(/* Runs the update check in the background. */ services => services.GetRequiredService<UpdateCheckService>());
+builder.Services.AddSingleton<BackupOptions>();
+builder.Services.AddSingleton<BackupService>();
+builder.Services.AddSingleton<RestoreService>();
+builder.Services.AddHostedService<BackupScheduler>();
 
 // Registers the credential and WebDAV limits and their rejection response.
 // <param name="options">The middleware settings for limiter policies and rejection handling.</param>
@@ -212,6 +220,9 @@ catch (Exception ex)
     throw;
 }
 
+// Reports a restore applied at this start in the (restored) audit log and by e-mail.
+app.Services.GetRequiredService<RestoreService>().ReportAppliedRestore();
+
 if (!db.HasAdmin() && db.GetSetupToken() is { } setupToken)
 {
     app.Logger.LogWarning("KeePort first-run setup required. Open the admin UI and enter this one-time setup token: {SetupToken}", setupToken);
@@ -293,6 +304,7 @@ if (adminPorts.Length > 0)
     });
 }
 
+app.UseKeePortMaintenance();
 app.UseRateLimiter();
 app.UseCors("KeePortCors");
 app.UseKeePortSession(sessions, secureCookies);
@@ -310,6 +322,7 @@ app.MapEmailEndpoints();
 app.MapMfaEndpoints();
 app.MapPasskeyEndpoints();
 app.MapShareEndpoints();
+app.MapBackupEndpoints();
 app.MapWebDavEndpoints();
 
 app.UseDefaultFiles();

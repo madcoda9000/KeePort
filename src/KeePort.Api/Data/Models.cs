@@ -402,13 +402,15 @@ public sealed record ServerInfoDto(
 /// <param name="Counts">Vault, account and WebDAV totals, or null if the database could not be read.</param>
 /// <param name="Logins">Sign-in counts, or null if they could not be read.</param>
 /// <param name="Errors">Short descriptions of the parts that could not be read.</param>
+/// <param name="Backup">The state of the backups: passphrase, folder, last and next run.</param>
 public sealed record DashboardDto(
     DateTimeOffset GeneratedAt,
     ServerInfoDto Server,
     DataStorageDto Storage,
     DashboardCountsDto? Counts,
     LoginStatsDto? Logins,
-    IReadOnlyList<string> Errors);
+    IReadOnlyList<string> Errors,
+    KeePort.Api.Services.Backup.BackupStatusDto? Backup = null);
 
 /// <summary>Describes one audit log entry: who did what, to which object, with which result.</summary>
 /// <param name="Id">The sequential log entry ID.</param>
@@ -593,6 +595,7 @@ public sealed record AccountTokenRecord(string TokenHash, string UserId, string 
 /// <param name="WarnDiskSpace">Warn admins when free disk space is low.</param>
 /// <param name="LogRetentionDays">How many days sent and given-up e-mails stay in the log (1–365); null keeps the stored value.</param>
 /// <param name="WarnUpdate">E-mail admins once per new KeePort version.</param>
+/// <param name="WarnBackup">Warn admins when there was no successful backup for two days.</param>
 public sealed record EmailSettingsDto(
     string? Host,
     int Port,
@@ -608,7 +611,8 @@ public sealed record EmailSettingsDto(
     bool WarnStorage = true,
     bool WarnDiskSpace = true,
     int? LogRetentionDays = null,
-    bool WarnUpdate = true);
+    bool WarnUpdate = true,
+    bool WarnBackup = true);
 
 /// <summary>The e-mail settings with the queue state, for the admin console.</summary>
 /// <param name="Settings">The settings without the password.</param>

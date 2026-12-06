@@ -11,7 +11,8 @@ export default defineMessages({
     versions: 'Vault versions',
     updates: 'Updates',
     audit: 'Audit log',
-    storage: 'Data storage'
+    storage: 'Data storage',
+    backups: 'Backups'
   },
   de: {
     sections: 'Bereiche der Einstellungen',
@@ -22,7 +23,8 @@ export default defineMessages({
     versions: 'Tresor-Versionen',
     updates: 'Updates',
     audit: 'Audit-Log',
-    storage: 'Datenspeicher'
+    storage: 'Datenspeicher',
+    backups: 'Backups'
   },
   fr: {
     sections: 'Sections des paramètres',
@@ -33,6 +35,7 @@ export default defineMessages({
     versions: 'Versions des coffres-forts',
     updates: 'Mises à jour',
     audit: 'Journal d’audit',
-    storage: 'Stockage des données'
+    storage: 'Stockage des données',
+    backups: 'Sauvegardes'
   }
 });

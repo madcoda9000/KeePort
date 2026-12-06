@@ -33,6 +33,10 @@ public static class EmailTemplates
         public const string WarnCertificate = "warnCertificate";
         public const string WarnStorage = "warnStorage";
         public const string WarnDiskSpace = "warnDiskSpace";
+        public const string WarnBackupMissing = "warnBackupMissing";
+        public const string BackupFailed = "backupFailed";
+        public const string RestoreCompleted = "restoreCompleted";
+        public const string RestoreFailed = "restoreFailed";
         public const string WarnUpdate = "warnUpdate";
         public const string WarnUpdateSecurity = "warnUpdateSecurity";
         public const string MfaCode = "mfaCode";
@@ -104,6 +108,16 @@ public static class EmailTemplates
             ["warnStorage.body"] = "KeePort keeps its data in a Docker volume or inside the container, not in a folder on the host. NAS backup tools do not include it. See Admin console → Settings → Data storage.",
             ["warnDiskSpace.subject"] = "KeePort: low disk space",
             ["warnDiskSpace.body"] = "Only {free} of {total} are free where KeePort keeps its data. When the disk is full, KeePort refuses to save vaults.",
+            ["warnBackupMissing.subject"] = "KeePort: no backup for {days} days",
+            ["warnBackupMissing.body"] = "KeePort has not made a successful backup since {last}. Check Admin console → Settings → Backups for the reason; the daily backup runs at {time}.",
+            ["backupFailed.subject"] = "KeePort: backup failed",
+            ["backupFailed.body"] = "The backup of {time} failed: {reason}",
+            ["backupFailed.how"] = "Admin console → Settings → Backups shows the history and lets you start a backup by hand. Until the cause is fixed, there is no new backup.",
+            ["restoreCompleted.subject"] = "KeePort: data restored from a backup",
+            ["restoreCompleted.body"] = "{user} restored the backup {file} (made {backupTime}). {summary}",
+            ["restoreCompleted.notYou"] = "All other accounts were signed out. If you did not expect this restore, check the audit log right away.",
+            ["restoreFailed.subject"] = "KeePort: restore failed",
+            ["restoreFailed.body"] = "{user} tried to restore the backup {file} (made {backupTime}). It failed and the previous state was kept: {reason}",
             ["warnUpdate.subject"] = "KeePort {version} is available",
             ["warnUpdate.body"] = "A new KeePort version is available: {version}. This server runs {current}. The release page lists what changed.",
             ["warnUpdate.button"] = "See what's new",
@@ -169,6 +183,16 @@ public static class EmailTemplates
             ["warnStorage.body"] = "KeePort speichert seine Daten in einem Docker-Volume oder im Container, nicht in einem Ordner auf dem Host. NAS-Backup-Werkzeuge erfassen sie nicht. Siehe Admin-Konsole → Einstellungen → Datenablage.",
             ["warnDiskSpace.subject"] = "KeePort: wenig Speicherplatz",
             ["warnDiskSpace.body"] = "Dort, wo KeePort seine Daten speichert, sind nur noch {free} von {total} frei. Ist die Platte voll, lehnt KeePort das Speichern von Tresoren ab.",
+            ["warnBackupMissing.subject"] = "KeePort: seit {days} Tagen kein Backup",
+            ["warnBackupMissing.body"] = "KeePort hat seit {last} kein erfolgreiches Backup gemacht. Den Grund findest du in der Admin-Konsole unter Einstellungen → Backups; das tägliche Backup läuft um {time}.",
+            ["backupFailed.subject"] = "KeePort: Backup fehlgeschlagen",
+            ["backupFailed.body"] = "Das Backup von {time} ist fehlgeschlagen: {reason}",
+            ["backupFailed.how"] = "In der Admin-Konsole unter Einstellungen → Backups siehst du den Verlauf und kannst ein Backup von Hand starten. Bis die Ursache behoben ist, gibt es kein neues Backup.",
+            ["restoreCompleted.subject"] = "KeePort: Daten aus einem Backup wiederhergestellt",
+            ["restoreCompleted.body"] = "{user} hat das Backup {file} (vom {backupTime}) wiederhergestellt. {summary}",
+            ["restoreCompleted.notYou"] = "Alle anderen Konten wurden abgemeldet. Wenn du diese Wiederherstellung nicht erwartet hast, sieh dir sofort das Audit-Log an.",
+            ["restoreFailed.subject"] = "KeePort: Wiederherstellung fehlgeschlagen",
+            ["restoreFailed.body"] = "{user} wollte das Backup {file} (vom {backupTime}) wiederherstellen. Das ist fehlgeschlagen, der bisherige Stand ist erhalten geblieben: {reason}",
             ["warnUpdate.subject"] = "KeePort {version} ist verfügbar",
             ["warnUpdate.body"] = "Eine neue KeePort-Version ist verfügbar: {version}. Auf diesem Server läuft {current}. Was sich geändert hat, steht auf der Release-Seite.",
             ["warnUpdate.button"] = "Neuerungen ansehen",
@@ -234,6 +258,16 @@ public static class EmailTemplates
             ["warnStorage.body"] = "KeePort conserve ses données dans un volume Docker ou dans le conteneur, et non dans un dossier de l’hôte. Les outils de sauvegarde du NAS ne les incluent pas. Voir Console d’administration → Paramètres → Stockage des données.",
             ["warnDiskSpace.subject"] = "KeePort : espace disque faible",
             ["warnDiskSpace.body"] = "Il ne reste que {free} libres sur {total} à l’emplacement des données de KeePort. Lorsque le disque est plein, KeePort refuse d’enregistrer les coffres-forts.",
+            ["warnBackupMissing.subject"] = "KeePort : aucune sauvegarde depuis {days} jours",
+            ["warnBackupMissing.body"] = "KeePort n’a fait aucune sauvegarde réussie depuis {last}. La raison est indiquée dans la console d’administration, Paramètres → Sauvegardes ; la sauvegarde quotidienne a lieu à {time}.",
+            ["backupFailed.subject"] = "KeePort : échec de la sauvegarde",
+            ["backupFailed.body"] = "La sauvegarde du {time} a échoué : {reason}",
+            ["backupFailed.how"] = "Dans la console d’administration, Paramètres → Sauvegardes affiche l’historique et permet de lancer une sauvegarde à la main. Tant que la cause n’est pas corrigée, aucune nouvelle sauvegarde n’est faite.",
+            ["restoreCompleted.subject"] = "KeePort : données restaurées depuis une sauvegarde",
+            ["restoreCompleted.body"] = "{user} a restauré la sauvegarde {file} (du {backupTime}). {summary}",
+            ["restoreCompleted.notYou"] = "Tous les autres comptes ont été déconnectés. Si vous ne vous attendiez pas à cette restauration, consultez immédiatement le journal d’audit.",
+            ["restoreFailed.subject"] = "KeePort : échec de la restauration",
+            ["restoreFailed.body"] = "{user} a tenté de restaurer la sauvegarde {file} (du {backupTime}). La restauration a échoué et l’état précédent a été conservé : {reason}",
             ["warnUpdate.subject"] = "KeePort {version} est disponible",
             ["warnUpdate.body"] = "Une nouvelle version de KeePort est disponible : {version}. Ce serveur utilise {current}. La page de la version présente les changements.",
             ["warnUpdate.button"] = "Voir les nouveautés",
@@ -313,6 +347,8 @@ public static class EmailTemplates
         Kinds.ShareCode => ["shareCode.body", "shareCode.ignore"],
         Kinds.MfaEnabled or Kinds.MfaDisabled or Kinds.MfaReset => [kind + ".body", NotYou],
         Kinds.WarnUpdate or Kinds.WarnUpdateSecurity => [kind + ".body", "warnUpdate.how"],
+        Kinds.BackupFailed => ["backupFailed.body", "backupFailed.how"],
+        Kinds.RestoreCompleted => ["restoreCompleted.body", "restoreCompleted.notYou"],
         _ => [kind + ".body"]
     };
 

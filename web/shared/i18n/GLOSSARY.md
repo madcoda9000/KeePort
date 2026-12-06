@@ -53,6 +53,9 @@ Use these terms everywhere. German addresses the user with **du** (informal, low
 | keyboard shortcut | Tastenkürzel | raccourci clavier |
 | command palette | Befehlspalette | palette de commandes |
 | share (a link to a secret) | Freigabe | partage |
+| backup | Backup | sauvegarde |
+| restore (verb / noun) | wiederherstellen / Wiederherstellung | restaurer / restauration |
+| backup passphrase | Backup-Passphrase | phrase de passe de sauvegarde |
 | shared secret | geteiltes Secret | secret partagé |
 
 Keep as they are in every language: KeePort, KeePass, KeePassXC, KeePass2Android, KeePassium, WebDAV, TOTP, KDBX,

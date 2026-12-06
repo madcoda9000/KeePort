@@ -53,7 +53,7 @@ public static class AdminEndpoints
         // <param name="server">The process information collected at startup.</param>
         // <param name="storage">The data storage detected at startup.</param>
         // <param name="logger">The logger for read failures.</param>
-        group.MapGet("/dashboard", (HttpContext context, KeePortDb db, ServerInfo server, DataStorageInfo storage, ILogger<ServerInfo> logger) =>
+        group.MapGet("/dashboard", (HttpContext context, KeePortDb db, ServerInfo server, DataStorageInfo storage, KeePort.Api.Services.Backup.BackupService backups, ILogger<ServerInfo> logger) =>
         {
             if (ApiAuth.RequireAdmin(context) is { } forbidden)
             {
@@ -92,7 +92,8 @@ public static class AdminEndpoints
                     storage.NeedsAttention),
                 counts,
                 logins,
-                errors));
+                errors,
+                ReadBackupStatus(backups, now, logger, errors)));
         });
 
         // Validates the limits, persists both values, and activates the changed policies.
@@ -981,6 +982,25 @@ public static class AdminEndpoints
             updates.Enabled,
             updates.LockedByServer,
             updates.ShowInVault);
+    }
+
+    /// <summary>Reads the backup state for the dashboard; a failure is listed in the errors.</summary>
+    /// <param name="backups">The backup service.</param>
+    /// <param name="now">The current time.</param>
+    /// <param name="logger">The container log.</param>
+    /// <param name="errors">Collects what could not be read.</param>
+    private static KeePort.Api.Services.Backup.BackupStatusDto? ReadBackupStatus(KeePort.Api.Services.Backup.BackupService backups, DateTimeOffset now, ILogger logger, List<string> errors)
+    {
+        try
+        {
+            return backups.GetStatus(now);
+        }
+        catch (Exception ex) when (ex is Microsoft.Data.Sqlite.SqliteException or IOException or InvalidOperationException or UnauthorizedAccessException)
+        {
+            logger.LogWarning(ex, "Could not read the backup state.");
+            errors.Add("The backup state could not be read.");
+            return null;
+        }
     }
 
     private static IResult BadRequest(string code, string message) => Results.Json(new ErrorResponse(code, message), statusCode: StatusCodes.Status400BadRequest);

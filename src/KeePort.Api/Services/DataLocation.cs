@@ -20,7 +20,8 @@ public enum DataStorageKind
 /// <param name="DataDir">The data directory inside the container, e.g. /data.</param>
 /// <param name="Source">The source path on the host's file system, if known. On NAS systems it is the storage system's view, e.g. /@syno/docker/keeport-data on Synology.</param>
 /// <param name="VolumeName">The Docker volume name for <see cref="DataStorageKind.DockerVolume"/>, otherwise null.</param>
-public sealed record DataStorageInfo(DataStorageKind Kind, string DataDir, string? Source, string? VolumeName)
+/// <param name="Device">The file system's device ID (major:minor) from mountinfo, to tell whether two folders share a disk.</param>
+public sealed record DataStorageInfo(DataStorageKind Kind, string DataDir, string? Source, string? VolumeName, string? Device = null)
 {
     /// <summary>Whether NAS backup tools are likely to miss the data, so admins should be warned.</summary>
     public bool NeedsAttention => Kind is DataStorageKind.DockerVolume or DataStorageKind.NotMounted;
@@ -63,6 +64,7 @@ public static partial class DataLocation
         }
 
         string? source = null;
+        string? device = null;
         foreach (var line in mountInfo.Split('\n'))
         {
             var fields = line.Split(' ');
@@ -70,6 +72,7 @@ public static partial class DataLocation
             if (fields.Length > 4 && Unescape(fields[4]) == target)
             {
                 source = Unescape(fields[3]);
+                device = fields[2];
             }
         }
 
@@ -79,8 +82,8 @@ public static partial class DataLocation
         }
         var volume = VolumePattern().Match(source);
         return volume.Success
-            ? new DataStorageInfo(DataStorageKind.DockerVolume, target, source, volume.Groups["name"].Value)
-            : new DataStorageInfo(DataStorageKind.HostFolder, target, source, null);
+            ? new DataStorageInfo(DataStorageKind.DockerVolume, target, source, volume.Groups["name"].Value, device)
+            : new DataStorageInfo(DataStorageKind.HostFolder, target, source, null, device);
     }
 
     /// <summary>Decodes the octal escapes mountinfo uses for spaces, tabs, newlines and backslashes (e.g. "\040").</summary>

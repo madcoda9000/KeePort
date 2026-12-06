@@ -8,6 +8,8 @@ Keep this file in sync with the extension: permissions, behaviour and the privac
 | Field | Value |
 |---|---|
 | Name | KeePort Connect |
+| Chrome Web Store | https://chromewebstore.google.com/detail/keeport-connect/ffjhbcoajeocklbenmjalhmbjiadcikg (ID `ffjhbcoajeocklbenmjalhmbjiadcikg`, public since 0.32.4) |
+| addons.mozilla.org | https://addons.mozilla.org/firefox/addon/keeport-connect/ (in review) |
 | Package for Chrome | `keeport-connect-chromium-<version>.zip` from the GitHub release |
 | Package for Firefox | `keeport-connect-firefox-<version>.zip` and `keeport-connect-source-<version>.zip` |
 | Homepage | https://github.com/madcoda9000/KeePort |
@@ -142,6 +144,12 @@ Leave everything else unticked. Tick all three certifications:
 
 ### Notes for the reviewer (Chrome: "Test instructions")
 
+The Chrome field "Additional instructions" takes at most 500 characters; leave username and password empty and paste:
+
+> Needs the user's own KeePort server (open source, no central service). Test server: docker run -d --name keeport -p 127.0.0.1:8080:8080 -p 127.0.0.1:8081:8081 ghcr.io/madcoda9000/keeport:latest. Setup token: docker logs keeport. At https://localhost:8081/admin create the admin, a user, a vault, read-write permission and a WebDAV app password. Extension options: http://localhost:8080 with that app password; unlock in the popup. Guide: https://github.com/madcoda9000/KeePort/wiki/Browser-Extension
+
+The full version, e.g. for a reply to the reviewers:
+
 > KeePort Connect needs a KeePort server, which every user runs themselves (open source: https://github.com/madcoda9000/KeePort). There is no central service and no account with the developer. A test server starts with Docker in about a minute:
 >
 > 1. `docker run -d --name keeport -p 127.0.0.1:8080:8080 -p 127.0.0.1:8081:8081 ghcr.io/madcoda9000/keeport:latest`
@@ -163,7 +171,7 @@ Leave everything else unticked. Tick all three certifications:
 | Name | KeePort Connect |
 | Add-on URL | `keeport-connect` |
 | Summary | Short description above (English; add German and French under "Manage Listing → Translations" if offered) |
-| Description | Detailed description above |
+| Description | Detailed description above, in Markdown: "- " instead of "•" and a blank line before each list; AMO joins single line breaks and shows HTML as text |
 | Categories | Privacy & Security |
 | Support e-mail / website | keeport@ik.me · https://github.com/madcoda9000/KeePort/issues |
 | Licence | MIT |

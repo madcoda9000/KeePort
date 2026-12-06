@@ -88,6 +88,8 @@ export interface EmailSettings {
   warnDiskSpace: boolean;
   /** E-mail administrators once per new KeePort version. */
   warnUpdate: boolean;
+  /** Warn when there was no successful backup for two days; missing for settings saved before 0.33. */
+  warnBackup?: boolean;
   /** How many days sent and given-up e-mails stay in the e-mail log (1–365); on save undefined keeps the stored value. */
   logRetentionDays?: number;
 }
@@ -207,6 +209,145 @@ export interface DashboardData {
     vaultLast7Days: LoginCounts;
   } | null;
   errors: string[];
+  /** The state of the backups; null when it could not be read. */
+  backup?: BackupStatus | null;
+}
+
+/** One backup or check run. */
+export interface BackupRun {
+  id: number;
+  kind: 'backup' | 'verify';
+  trigger: 'schedule' | 'manual' | 'beforeRestore' | 'weekly' | string;
+  startedAt: string;
+  finishedAt: string | null;
+  success: boolean | null;
+  fileName: string | null;
+  size: number | null;
+  error: string | null;
+  actorName: string | null;
+}
+
+/** One backup file. */
+export interface BackupFileInfo {
+  name: string;
+  size: number;
+  createdAt: string;
+  keePortVersion: string;
+  matchesPassphrase: boolean;
+  uploaded: boolean;
+  checkedAt: string | null;
+  checkOk: boolean | null;
+}
+
+/** The state of the backup feature. */
+export interface BackupStatus {
+  passphrase: 'ok' | 'missing' | 'tooShort' | 'fileUnreadable';
+  keyId: string | null;
+  directory: string;
+  storageKind: 'hostFolder' | 'dockerVolume' | 'notMounted' | 'unknown';
+  storageSource: string | null;
+  sameDiskAsData: boolean;
+  writable: boolean;
+  freeBytes: number | null;
+  time: string;
+  timeZone: string;
+  retentionDays: number;
+  nextRunAt: string | null;
+  lastRun: BackupRun | null;
+  lastSuccess: BackupRun | null;
+  running: boolean;
+  restarting: boolean;
+}
+
+/** Everything the backup page shows. */
+export interface BackupOverview {
+  status: BackupStatus;
+  backups: BackupFileInfo[];
+  runs: BackupRun[];
+}
+
+/** How an item of a backup relates to the current state. */
+export type RestoreItemStatus = 'new' | 'changed' | 'unchanged' | 'removed' | 'kept';
+
+/** One account in the restore preview. */
+export interface RestoreUserItem {
+  key: string;
+  username: string;
+  status: RestoreItemStatus;
+  role: 'Admin' | 'User';
+  email: string | null;
+  mfa: boolean;
+  passkeys: number;
+  appPasswords: number;
+  changes: string[];
+}
+
+/** One vault in the restore preview. */
+export interface RestoreVaultItem {
+  key: string;
+  name: string;
+  status: RestoreItemStatus;
+  currentRevision: number | null;
+  backupRevision: number | null;
+  currentUpdatedAt: string | null;
+  backupUpdatedAt: string | null;
+  currentSize: number | null;
+  backupSize: number | null;
+  newerNow: boolean;
+  deleted: boolean;
+  versions: number;
+  changes: string[];
+}
+
+/** One setting in the restore preview. */
+export interface RestoreSettingItem {
+  key: string;
+  status: RestoreItemStatus;
+  current: string | null;
+  backup: string | null;
+  secret: boolean;
+}
+
+/** One log in the restore preview. */
+export interface RestoreLogItem {
+  log: 'audit' | 'webdav' | 'email';
+  currentCount: number;
+  backupCount: number;
+  backupFrom: string | null;
+  backupTo: string | null;
+  currentFrom: string | null;
+  currentTo: string | null;
+}
+
+/** The "what if" of a restore. */
+export interface RestorePreview {
+  token: string;
+  fileName: string;
+  createdAt: string;
+  keePortVersion: string;
+  trigger: string;
+  counts: { users: number; vaults: number; versions: number; appPasswords: number; auditEntries: number; webDavEntries: number; emailEntries: number };
+  keptUser: string;
+  users: RestoreUserItem[];
+  vaults: RestoreVaultItem[];
+  settings: RestoreSettingItem[];
+  unchangedSettings: number;
+  shares: { new: number; unchanged: number; removed: number };
+  logs: RestoreLogItem[];
+}
+
+/** How a log is restored. */
+export type RestoreLogMode = 'keep' | 'merge' | 'replace';
+
+/** What a partial restore brings back. */
+export interface RestoreSelection {
+  users: string[];
+  vaults: { key: string; mode: 'overwrite' | 'copy' }[];
+  settings: boolean;
+  shares: boolean;
+  auditLog: RestoreLogMode;
+  webDavLog: RestoreLogMode;
+  emailLog: RestoreLogMode;
 }
 
 /** One revision of a vault: the current one or a kept earlier version. */
@@ -260,7 +401,7 @@ export interface VersionSettings {
 }
 
 /** The area an audit log entry belongs to. */
-export type AuditCategory = 'auth' | 'account' | 'user' | 'vault' | 'webdav' | 'settings' | 'share';
+export type AuditCategory = 'auth' | 'account' | 'user' | 'vault' | 'webdav' | 'settings' | 'share' | 'backup';
 
 /** One audit log entry: who did what, to which object, with which result. */
 export interface AuditEntry {
@@ -820,6 +961,76 @@ export const api = {
   },
   async getAuditSettings(signal?: AbortSignal) {
     return request<{ retentionDays: number }>('/api/admin/settings/audit', { signal });
+  },
+  /** Reads the backups, the latest runs and the state of the backup feature. */
+  async getBackups(signal?: AbortSignal) {
+    return request<BackupOverview>('/api/admin/backups', { signal });
+  },
+  /**
+   * Changes the time of the daily backup and how long backups are kept.
+   * @param settings - The time (HH:mm) and the days.
+   */
+  async updateBackupSettings(settings: { time: string; retentionDays: number }) {
+    return request<BackupOverview>('/api/admin/backups/settings', { method: 'PUT', body: JSON.stringify(settings) });
+  },
+  /** Starts a backup in the background. */
+  async runBackup() {
+    return request<void>('/api/admin/backups/run', { method: 'POST' });
+  },
+  /**
+   * Starts a complete check of a backup in the background.
+   * @param name - The backup's name.
+   */
+  async verifyBackup(name: string) {
+    return request<void>('/api/admin/backups/verify', { method: 'POST', body: JSON.stringify({ name }) });
+  },
+  /**
+   * Deletes a backup file.
+   * @param name - The backup's name.
+   */
+  async deleteBackup(name: string) {
+    return request<void>(`/api/admin/backups?name=${encodeURIComponent(name)}`, { method: 'DELETE' });
+  },
+  /**
+   * The address to download a backup file from; the browser downloads it directly, so large files are not held in memory.
+   * @param name - The backup's name.
+   */
+  backupDownloadUrl(name: string) {
+    return `/api/admin/backups/download?name=${encodeURIComponent(name)}`;
+  },
+  /**
+   * Uploads a backup file and returns its name in the list.
+   * @param file - The .kpbak file.
+   */
+  async uploadBackup(file: File) {
+    return request<{ name: string }>(`/api/admin/backups/upload?name=${encodeURIComponent(file.name)}`, {
+      method: 'POST',
+      body: file,
+      headers: { 'Content-Type': 'application/octet-stream' }
+    });
+  },
+  /**
+   * Decrypts and unpacks a backup and returns what a restore would change.
+   * @param name - The backup's name.
+   * @param passphrase - Its passphrase, when it is not the configured one.
+   */
+  async prepareRestore(name: string, passphrase?: string) {
+    return request<RestorePreview>('/api/admin/restore/prepare', { method: 'POST', body: JSON.stringify({ name, passphrase: passphrase || null }) });
+  },
+  /**
+   * Discards a prepared restore.
+   * @param token - The prepared restore.
+   */
+  async discardRestore(token: string) {
+    return request<void>(`/api/admin/restore/${encodeURIComponent(token)}`, { method: 'DELETE' });
+  },
+  /**
+   * Starts a prepared restore; KeePort restarts to apply it.
+   * @param token - The prepared restore.
+   * @param body - Complete or partial, the selection and the account password.
+   */
+  async startRestore(token: string, body: { mode: 'full' | 'selection'; selection: RestoreSelection | null; password: string }) {
+    return request<{ restarting: boolean }>(`/api/admin/restore/${encodeURIComponent(token)}/start`, { method: 'POST', body: JSON.stringify(body) });
   },
   async updateAuditSettings(retentionDays: number) {
     return request<{ retentionDays: number }>('/api/admin/settings/audit', { method: 'PUT', body: JSON.stringify({ retentionDays }) });

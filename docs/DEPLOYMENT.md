@@ -21,7 +21,7 @@
 All paths use the same `docker-compose.yml` and end with the same [first steps in the admin console](#-first-steps-in-the-admin-console). It starts the ready-made image of the release (`amd64` and `arm64`) from GitHub, so nothing has to be built on the NAS. See [the image](#-the-image) for Docker Hub, verifying the image and building it yourself.
 
 > [!IMPORTANT]
-> Always install a **release** (for example `v0.32.4`), not the development branch. The latest version is listed on the [Releases page](https://github.com/madcoda9000/KeePort/releases). The examples below use `v0.32.4`.
+> Always install a **release** (for example `v0.33.0`), not the development branch. The latest version is listed on the [Releases page](https://github.com/madcoda9000/KeePort/releases). The examples below use `v0.33.0`.
 
 ## 🧩 How the pieces fit together
 
@@ -124,12 +124,16 @@ ssh your-user@192.168.1.20
 cd /volume1/docker
 
 # Download and unpack the release
-curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.32.4.tar.gz | tar xz
-mv KeePort-0.32.4 keeport
+curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.33.0.tar.gz | tar xz
+mv KeePort-0.33.0 keeport
 
 # Data folder outside the app folder, writable by the container user (UID 1000)
 sudo mkdir -p /volume1/docker/keeport-data
 sudo chown -R 1000:1000 /volume1/docker/keeport-data
+
+# Folder for KeePort's encrypted backups, best in another shared folder or on another volume
+sudo mkdir -p /volume1/backup/keeport
+sudo chown -R 1000:1000 /volume1/backup/keeport
 
 cd keeport
 cp .env.example .env
@@ -140,9 +144,14 @@ Set these values in `.env` (adjust the IP):
 
 ```dotenv
 KEEPORT_DATA=/volume1/docker/keeport-data
+KEEPORT_BACKUP_PATH=/volume1/backup/keeport
+KEEPORT_BACKUP_PASSPHRASE='a long passphrase only you know'
+TZ=Europe/Berlin
 KEEPORT_HTTP_HOST_PORT=8080
 KEEPORT_ADMIN_HOST_PORT=8081
 ```
+
+Keep the backup passphrase in your password manager or on paper as well: without it, no backup can be restored ([details](#-backup--restore)). `/volume1/backup` is a shared folder called `backup`; create it under **Control Panel → Shared Folder** or use any other folder.
 
 If one of the ports is taken on your NAS, pick another one here ([how to check](#ports-already-in-use)).
 
@@ -165,7 +174,7 @@ sudo docker compose logs keeport | grep -i "setup token"
 4. **Container Manager → Project → Create**: project name `keeport`, path `/docker/keeport`, choose the existing `docker-compose.yml`, then **Next → Done**. Container Manager downloads the image and starts the container.
 5. **Container Manager → Container → keeport → Log**: look for the line with `setup token`.
 
-With a Docker volume, use the backup command from [Backup & restore](#-backup--restore) instead of Hyper Backup.
+With Docker volumes, the data and the backups are not in a shared folder; download backups now and then from **Admin → Settings → Backups**, or move both into folders later ([how](#move-data-from-the-docker-volume-to-a-folder)).
 </details>
 
 ### 3. Open the admin console
@@ -194,16 +203,9 @@ Needed as soon as you use KeePort outside your LAN — and recommended inside it
 
 Create a reverse proxy rule **only for the web vault** (port `8080`). The admin console stays in your LAN at `https://<nas-ip>:8081/admin` — never publish it.
 
-### 5. Backups with Hyper Backup
+### 5. Backups
 
-Add the folder `docker/keeport-data` to a **Hyper Backup** task. For a fully consistent copy, stop KeePort while the backup runs — for example with two scheduled tasks in **Control Panel → Task Scheduler** (as `root`):
-
-```bash
-# before the backup window
-docker stop keeport
-# after the backup window
-docker start keeport
-```
+KeePort backs itself up every day (at 21:00 by default) into `KEEPORT_BACKUP_PATH`, encrypted with your passphrase ([details](#-backup--restore)). Add the folder `backup/keeport` to a **Hyper Backup** task that copies it to another device or the cloud; KeePort does not need to be stopped for that, because a backup file only appears once it is complete and checked.
 
 ---
 
@@ -226,11 +228,15 @@ docker start keeport
 ssh admin@192.168.1.30
 cd /share/Container
 
-curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.32.4.tar.gz | tar xz
-mv KeePort-0.32.4 keeport
+curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.33.0.tar.gz | tar xz
+mv KeePort-0.33.0 keeport
 
 mkdir -p /share/Container/keeport-data
 chown -R 1000:1000 /share/Container/keeport-data
+
+# Folder for KeePort's encrypted backups, best in another shared folder or on another volume
+mkdir -p /share/Backup/keeport
+chown -R 1000:1000 /share/Backup/keeport
 
 cd keeport
 cp .env.example .env
@@ -241,9 +247,14 @@ Set these values in `.env`:
 
 ```dotenv
 KEEPORT_DATA=/share/Container/keeport-data
+KEEPORT_BACKUP_PATH=/share/Backup/keeport
+KEEPORT_BACKUP_PASSPHRASE='a long passphrase only you know'
+TZ=Europe/Berlin
 KEEPORT_HTTP_HOST_PORT=8090
 KEEPORT_ADMIN_HOST_PORT=8081
 ```
+
+Keep the backup passphrase in your password manager or on paper as well: without it, no backup can be restored. `/share/Backup` is a shared folder called `Backup`; any other folder works too.
 
 If `8081` is taken as well, pick another admin port here ([how to check](#ports-already-in-use)).
 
@@ -275,9 +286,9 @@ Open **`https://192.168.1.30:8081/admin`**, accept the [certificate warning](#th
 
 As on Synology: no reverse proxy rule for the admin port. It stays in your LAN at `https://<nas-ip>:8081/admin`; for remote administration use QNAP's **QVPN Service**.
 
-### 5. Backups with Hybrid Backup Sync
+### 5. Backups
 
-Add `Container/keeport-data` to a **Hybrid Backup Sync** job. For a fully consistent copy, run `docker stop keeport` before and `docker start keeport` after the job (for example via a cron entry on the NAS).
+KeePort backs itself up every day into `KEEPORT_BACKUP_PATH` ([details](#-backup--restore)). Add `Backup/keeport` to a **Hybrid Backup Sync** job that copies it to another device or the cloud; KeePort keeps running.
 
 ---
 
@@ -287,8 +298,8 @@ For a home server or VPS with Docker Engine and the Compose v2 plugin.
 
 ```bash
 mkdir keeport && cd keeport
-curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.32.4/docker-compose.yml
-curl -fsSL https://raw.githubusercontent.com/madcoda9000/KeePort/v0.32.4/.env.example -o .env
+curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.33.0/docker-compose.yml
+curl -fsSL https://raw.githubusercontent.com/madcoda9000/KeePort/v0.33.0/.env.example -o .env
 docker compose up -d
 docker compose logs keeport | grep -i "setup token"
 ```
@@ -301,6 +312,8 @@ ssh -L 8081:127.0.0.1:8081 user@your-server
 ```
 
 To keep data in a folder instead of a Docker volume, set `KEEPORT_DATA=/srv/keeport/data` in `.env` and prepare it with `sudo mkdir -p /srv/keeport/data && sudo chown -R 1000:1000 /srv/keeport/data`.
+
+For the daily backups, set `KEEPORT_BACKUP_PASSPHRASE` (at least 16 characters) and `TZ` (e.g. `Europe/Berlin`) in `.env`, and ideally `KEEPORT_BACKUP_PATH` to a folder on another disk, prepared the same way ([details](#-backup--restore)).
 
 Terminate TLS in a reverse proxy, forward the vault host to `127.0.0.1:8080`, set `KEEPORT_COOKIE_SECURE=true` and — for a proxy on the same host — `KEEPORT_TRUSTED_PROXIES=gateway` ([details](#-trust-your-reverse-proxy)).
 
@@ -442,7 +455,7 @@ Several entries are separated by commas and can be combined with `gateway`; netw
 4. **Permissions** on each vault → `Read only` or `Read and write` per user.
 5. **WebDAV credentials** → one app password per device (for example "Pixel 8" or "iPhone").
 
-After signing in, the admin console opens on the **Dashboard**. It shows whether KeePort runs, its version and uptime, the container's addresses and ports, the admin certificate, where the data is stored, the number of vaults, accounts and conflict copies, successful and failed sign-ins of the last 24 hours and 7 days, and WebDAV activity. A **Needs attention** box lists what to look at, such as conflict copies, data outside a host folder or failed admin sign-ins. KeePort only counts sign-ins and keeps the counts for 30 days. It stores no names or IP addresses. Docker's own status is not visible from inside the container. Use an external monitor if you need to know when the whole container is down.
+After signing in, the admin console opens on the **Dashboard**. It shows whether KeePort runs, its version and uptime, the container's addresses and ports, the admin certificate, where the data is stored, the number of vaults, accounts and conflict copies, successful and failed sign-ins of the last 24 hours and 7 days, and WebDAV activity. A **Needs attention** box lists what to look at, such as conflict copies, data outside a host folder, failed admin sign-ins or backups that do not work. On a fresh install without vaults, the dashboard offers to restore a backup. KeePort only counts sign-ins and keeps the counts for 30 days. It stores no names or IP addresses. Docker's own status is not visible from inside the container. Use an external monitor if you need to know when the whole container is down.
 
 Users now sign in to the web vault with their account and unlock vaults with the vault's master password, which never leaves the browser.
 
@@ -549,12 +562,14 @@ With [e-mail](#-e-mail-optional) set up, two options can be allowed:
 
 **1. Create an app password.** In the admin console, **WebDAV credentials → Create**, for the user and a label such as `Laptop – Chrome`. Note the username and password; one app password per browser lets you revoke each on its own, and its requests appear in **Logs → WebDAV logs**.
 
-**2. Install the extension.** Download `keeport-connect-chromium-<version>.zip` or `keeport-connect-firefox-<version>.zip` from the [Releases page](https://github.com/madcoda9000/KeePort/releases) and unpack it. It is not in the browser stores yet.
+**2. Install the extension.**
 
 | Browser | How |
 |---|---|
-| Chrome, Edge, Brave | Open `chrome://extensions` (Edge: `edge://extensions`), turn on **Developer mode**, click **Load unpacked** and choose the unpacked folder. It stays installed after a restart. |
-| Firefox 140 or newer (desktop) | Open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on…** and choose `manifest.json` in the unpacked folder. Firefox removes it again when it restarts, until a signed version is available. |
+| Chrome, Edge, Brave | Install it from the [Chrome Web Store](https://chromewebstore.google.com/detail/keeport-connect/ffjhbcoajeocklbenmjalhmbjiadcikg) (Edge: allow **extensions from other stores** when asked). It updates itself. |
+| Firefox 140 or newer (desktop) | Not on addons.mozilla.org yet (in review). Download `keeport-connect-firefox-<version>.zip` from the [Releases page](https://github.com/madcoda9000/KeePort/releases), unpack it, open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on…** and choose `manifest.json` in the unpacked folder. Firefox removes it again when it restarts. |
+
+Without the store, e.g. to test a release before it is published there: unpack `keeport-connect-chromium-<version>.zip` from the Releases page, open `chrome://extensions` (Edge: `edge://extensions`), turn on **Developer mode**, click **Load unpacked** and choose the unpacked folder.
 
 **3. Set it up.** Click the KeePort Connect icon → **Open settings**, enter the address of your web vault (e.g. `https://vault.example.com`), the WebDAV username and the app password, and click **Test connection**. The browser asks once for permission to reach exactly this address — the extension has no access to other sites. Choose the vault to unlock first and click **Save**.
 
@@ -580,7 +595,7 @@ What to know:
 
 ## 🔄 Updating
 
-Read the [changelog](../CHANGELOG.md) and make a [backup](#-backup--restore) first. Your `.env` and data are kept.
+Read the [changelog](../CHANGELOG.md) and make a [backup](#-backup--restore) first (**Admin → Settings → Backups → Back up now**). Your `.env` and data are kept.
 
 Since 0.29, KeePort tells administrators about a new version itself: after signing in to the admin console, with a link to the release notes and the update command, and by e-mail once per version if e-mail is set up. **Admin → Settings → Updates** shows the last check and can turn it off ([what is sent](#-what-the-server-can-and-cannot-see)).
 
@@ -589,7 +604,7 @@ Since 0.29, KeePort tells administrators about a new version itself: after signi
 ```bash
 cd /volume1/docker                         # QNAP: cd /share/Container
 sudo bash keeport/scripts/keeport-update.sh          # latest release
-sudo bash keeport/scripts/keeport-update.sh v0.32.4   # or a specific one
+sudo bash keeport/scripts/keeport-update.sh v0.33.0   # or a specific one
 ```
 
 On QNAP, prefix the command with `BASE_DIR=/share/Container`. The script:
@@ -611,8 +626,8 @@ It never deletes anything — it prints the cleanup commands at the end. If `.en
 ```bash
 cd /volume1/docker                # QNAP: cd /share/Container
 mv keeport keeport-old
-curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.32.4.tar.gz | tar xz
-mv KeePort-0.32.4 keeport
+curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.33.0.tar.gz | tar xz
+mv KeePort-0.33.0 keeport
 cp keeport-old/.env keeport/
 cd keeport
 sudo docker compose up -d         # QNAP: without sudo
@@ -625,11 +640,11 @@ Delete `keeport-old` once everything works. If you installed via Container Manag
 
 ```bash
 cd keeport
-curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.32.4/docker-compose.yml   # .env stays
+curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.33.0/docker-compose.yml   # .env stays
 docker compose up -d
 ```
 
-If you cloned the repository and build yourself: `git fetch --tags && git checkout v0.32.4 && docker compose up -d --build`.
+If you cloned the repository and build yourself: `git fetch --tags && git checkout v0.33.0 && docker compose up -d --build`.
 
 ## 📦 The image
 
@@ -640,12 +655,12 @@ Each release is published as a ready-made image for `linux/amd64` and `linux/arm
 | GitHub (default) | `ghcr.io/madcoda9000/keeport` | no download limits |
 | Docker Hub | `docker.io/madcoda9000/keeport` | also found by the Synology Container Manager registry search |
 
-Tags: the exact version (`0.32.4`), the newest patch of a minor version (`0.32`) and `latest`. `docker-compose.yml` names the exact version of its release, so an update never happens by accident. To use Docker Hub, set `KEEPORT_IMAGE=docker.io/madcoda9000/keeport` in `.env`.
+Tags: the exact version (`0.33.0`), the newest patch of a minor version (`0.32`) and `latest`. `docker-compose.yml` names the exact version of its release, so an update never happens by accident. To use Docker Hub, set `KEEPORT_IMAGE=docker.io/madcoda9000/keeport` in `.env`.
 
 **Verify an image.** GitHub keeps a signed record of the commit and workflow each image was built from. With the [GitHub CLI](https://cli.github.com/):
 
 ```bash
-gh attestation verify oci://ghcr.io/madcoda9000/keeport:0.32.4 -R madcoda9000/KeePort
+gh attestation verify oci://ghcr.io/madcoda9000/keeport:0.33.0 -R madcoda9000/KeePort
 ```
 
 The digest is the same on both registries, so the check also covers the Docker Hub image.
@@ -654,17 +669,75 @@ The digest is the same on both registries, so the check also covers the Docker H
 
 ## 💾 Backup & restore
 
-KeePort keeps everything in `/data`. **Admin → Settings → Data storage** shows where that is on the host: a **host folder** (set via `KEEPORT_DATA`, included in NAS backups) or a **Docker volume** (the default without `KEEPORT_DATA`, which NAS backup tools don't see). While the data is in a Docker volume or not mounted at all, the admin console shows a warning on every page, and the container log warns on every start.
+*Since 0.33.* KeePort backs itself up: every day it writes all data into one encrypted file in the backup folder, checks the file, deletes old ones and tells administrators when something goes wrong. A restore wizard in the admin console shows exactly what a restore would add, overwrite or remove before anything changes.
+
+### Set up backups
+
+Three settings in `.env`, then `docker compose up -d` (with `sudo` on Synology):
+
+```dotenv
+# Where the backup files go (a folder writable by UID/GID 1000), best on another disk or share
+KEEPORT_BACKUP_PATH=/volume1/backup/keeport
+# Encrypts the backups; at least 16 characters. Single quotes if it contains $ or #.
+KEEPORT_BACKUP_PASSPHRASE='a long passphrase only you know'
+# The time zone of the daily backup (default UTC)
+TZ=Europe/Berlin
+```
+
+- **Keep the passphrase outside KeePort as well** — in your password manager or on paper. KeePort never stores it in `/data`; it only reads it from the environment. Without it, no backup can be restored, not even by KeePort's developers. If you change it, older backups still need the old one; the backup list marks them with *Other passphrase*.
+- **Docker secret instead of `.env`:** set `KEEPORT_BACKUP_PASSPHRASE_FILE=/run/secrets/keeport_backup` and mount the secret there; the passphrase then does not show up in `docker inspect`.
+- Without `KEEPORT_BACKUP_PATH`, backups go to the Docker volume `keeport-backups`. That works, but NAS backup tools do not see it, and a broken disk takes data and backups at once; **Admin → Settings → Backups** says so.
+- Without a passphrase (or one shorter than 16 characters) no backups are made; the dashboard and the backup page show why.
+
+**Admin → Settings → Backups** shows the passphrase state (with a short key ID), the folder and its free space, the last and the next backup, the time of the daily backup (default **21:00**, in the time zone from `TZ`) and how many days backups are kept (default **90**; the newest one always stays). **Back up now** makes a backup right away, e.g. before an update.
+
+### What a backup contains
+
+One file `keeport-backup-<date>-<time>-v<version>.kpbak` with everything in `/data`:
 
 | Path | Contents |
 |---|---|
-| `keeport.db` | Users, sessions, vault metadata, permissions, WebDAV credential hashes, settings, WebDAV logs |
+| `keeport.db` | Users, vault metadata, permissions, WebDAV credential hashes, settings, secret links, the **audit log**, the **WebDAV log**, the e-mail log and the backup history |
 | `vault/` | The encrypted `.kdbx` files |
-| `vault-versions/` | Earlier versions of each vault, kept on every save (by default 30 per vault, at most 90 days; **Admin → Settings → Vault versions**). Plan for up to 30 times the size of your vaults — usually only a few MB. |
+| `vault-versions/` | Earlier versions of each vault (by default 30 per vault, at most 90 days; **Admin → Settings → Vault versions**) |
 | `tls/` | The admin console's self-signed certificate |
-| `keys/` | The key that encrypts the stored SMTP password and the authenticator app secrets. Without it, enter the SMTP password again after a restore, and accounts with an authenticator app must sign in with a recovery code (or an administrator resets their two-factor sign-in). |
+| `keys/` | The key that encrypts the stored SMTP password and the authenticator app secrets |
 
-- **Data in a folder** (`KEEPORT_DATA=/path`): back up that folder with your usual tool — Hyper Backup, Hybrid Backup Sync, restic, borg — ideally while KeePort is stopped.
+KeePort copies the database with SQLite's online backup and reads the vault files while no vault can be saved (saves wait a moment, they do not fail), so the backup is one consistent state while KeePort keeps running. Half-uploaded WebDAV files are left out.
+
+**Encryption:** the file is gzip-compressed and encrypted with AES-256-GCM in blocks; a random key per backup is wrapped with a key derived from the passphrase with Argon2id (64 MiB, 3 passes). Every block is bound to its position and to the file's header, so a changed, removed, reordered or cut-off block is detected. The readable header names only the format, the date, the KeePort version and the key ID — no users, vaults or paths.
+
+**Checks:** right after writing, KeePort reads the whole file back and compares every file with the backup's table of contents; once a week it checks the newest backup again. **Check now** in the backup list does it on demand.
+
+**Notices:** a failed backup or check is e-mailed to every administrator with a confirmed address, and so is the warning "no successful backup for two days" (can be turned off in **Admin → Settings → E-mail**). There is no e-mail when a backup works; the dashboard shows the last backup. Every backup, check, download, deletion and restore is in the audit log (area *Backups*); the container log has a line for each run.
+
+### Restore
+
+**Admin → Settings → Backups → Restore** next to a backup, or **Upload backup** for a `.kpbak` file from elsewhere (e.g. from another server or your Hyper Backup copy). For a backup made with another passphrase, KeePort asks for it.
+
+KeePort then decrypts and checks the backup and shows **what would change**, without changing anything yet:
+
+- **Accounts:** added, different (role, e-mail, password, two-factor sign-in, passkeys, app passwords, permissions) or only present now.
+- **Vaults:** revision and last change now and in the backup; a vault that was changed after the backup is marked *Newer now*.
+- **Settings** that differ (secrets only as "changed"), **secret links**, and the **logs** with their number of entries and time range.
+- **Export CSV** saves the comparison.
+
+Then choose:
+
+- **Complete restore:** afterwards everything is as in the backup. What exists only now is removed.
+- **Choose what to restore:** tick single accounts, vaults, the settings, missing secret links, and per log *keep*, *merge* (add the backup's missing entries) or *replace*. Nothing is removed. A vault is either **overwritten** — the backup's content becomes a new revision, so KeePass apps reload it, and the current state stays available under **Vault files → Versions** — or **added as a copy** under a new name.
+
+Your own account is never overwritten: its password, two-factor sign-in and passkeys stay. An account with the same name in the backup is not restored; its vault permissions and app passwords go to your account.
+
+After you confirm with your account password, KeePort backs up the current state (trigger *Before a restore*), **restarts** and applies the restore before it serves anything again; this takes about a minute. The `restart: unless-stopped` in `docker-compose.yml` starts the container again — if you run KeePort without a restart policy, start it yourself. Everyone except you is signed out, KeePass apps keep working with their app passwords, and administrators get an e-mail. After a complete restore the previous state stays in `/data/.before-restore-<time>` for 7 days. If applying fails, the previous state is kept and the reason is in the container log, the audit log and the e-mail.
+
+**Moving to a new server or starting over:** install KeePort as usual, with the same `KEEPORT_BACKUP_PASSPHRASE` (or enter it in the wizard) and the backup folder mounted or the backup file at hand. Create the administrator with the setup token; the dashboard then offers **Restore from a backup**. A backup can only be restored by a KeePort of the same or a newer version.
+
+### Without the built-in backup
+
+KeePort's own backups do not replace a copy on another device. If you prefer your own tool, back up `/data` directly:
+
+- **Data in a folder** (`KEEPORT_DATA=/path`): back up that folder with Hyper Backup, Hybrid Backup Sync, restic or borg, ideally while KeePort is stopped.
 - **Data in the Docker volume** (default): stop the container and archive the volume:
 
   ```bash
@@ -676,7 +749,9 @@ KeePort keeps everything in `/data`. **Admin → Settings → Data storage** sho
   docker compose start keeport
   ```
 
-To restore, stop KeePort, put the files back into the data folder or a fresh volume, make sure they belong to UID/GID `1000:1000`, and start KeePort again.
+To restore such a copy, stop KeePort, put the files back into the data folder or a fresh volume, make sure they belong to UID/GID `1000:1000`, and start KeePort again. Without `keys/`, enter the SMTP password again, and accounts with an authenticator app must sign in with a recovery code (or an administrator resets their two-factor sign-in).
+
+**Admin → Settings → Data storage** shows where `/data` is on the host: a **host folder** (set via `KEEPORT_DATA`, included in NAS backups) or a **Docker volume** (the default without `KEEPORT_DATA`, which NAS backup tools don't see). While the data is in a Docker volume or not mounted at all, the admin console shows a warning on every page, and the container log warns on every start.
 
 > [!TIP]
 > Your `.kdbx` files are ordinary KeePass files. Downloading them now and then from **Vault files** gives you an extra copy that any KeePass app can open.
@@ -721,6 +796,10 @@ Use an absolute path for `KEEPORT_DATA`. A relative path such as `./keeport-data
 |---|---|---|
 | `KEEPORT_HTTP_HOST_PORT` | `8080` | Host port for the web vault and WebDAV. Use e.g. `8090` on QNAP. |
 | `KEEPORT_DATA` | `keeport-data` | Docker volume name, or a folder for a bind mount (must belong to UID 1000). Use an absolute path; `./…` is relative to the KeePort folder. Check the result in **Admin → Settings → Data storage**. |
+| `KEEPORT_BACKUP_PATH` | `keeport-backups` | Folder (or Docker volume) for the encrypted backups, mounted at `/backups`; must belong to UID 1000. Best on another disk or share. See [Backup & restore](#-backup--restore). |
+| `KEEPORT_BACKUP_PASSPHRASE` | *(empty: no backups)* | Encrypts the backups, at least 16 characters. Keep it outside KeePort as well; without it no backup can be restored. |
+| `KEEPORT_BACKUP_PASSPHRASE_FILE` | *(empty)* | Instead of the passphrase: a file inside the container that holds it, e.g. a Docker secret (`/run/secrets/keeport_backup`). |
+| `TZ` | `UTC` | The server's time zone, e.g. `Europe/Berlin`; the daily backup runs at its time in this zone, also across the change to summer time. |
 | `KEEPORT_ADMIN_BIND` | `0.0.0.0` | Host address for the admin port — every network of the host by default; `127.0.0.1` or a VPN IP on servers with a public IP. See [who can reach the admin console](#who-can-reach-the-admin-console). |
 | `KEEPORT_ADMIN_HTTPS` | `true` | Serve the admin console over HTTPS with a self-signed certificate. `false` if a reverse proxy does TLS. |
 | `KEEPORT_ADMIN_TLS_HOSTS` | *(empty)* | Extra names/IPs for the admin certificate, comma-separated, e.g. `192.168.1.20, nas.local`. |

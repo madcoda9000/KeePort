@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   ActivityIcon,
+  ArchiveIcon,
+  ArchiveRestoreIcon,
   ArrowRightIcon,
   CircleAlertIcon,
   CircleCheckIcon,
@@ -21,13 +23,15 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { api, ApiError, type DashboardData, type LoginCounts, type UpdateInfo } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { ACCENTS, type AccentName } from '@shared/accent';
+import { backupProblems } from '@/lib/backup-status';
+import backupMessages from '@/i18n/backups';
 import messages from '@/i18n/dashboard';
 import updateMessages from '@/i18n/update-settings';
 import { formatDateTime, formatRelative, translate } from '@shared/i18n/core';
 import { useT } from '@shared/i18n/react';
 
 /** Admin sections the dashboard links to. */
-export type DashboardTarget = 'vaults' | 'users' | 'webdav' | 'settings' | 'webdav-logs';
+export type DashboardTarget = 'vaults' | 'users' | 'webdav' | 'settings' | 'webdav-logs' | 'backups';
 
 /** Days before expiry from which the admin certificate is shown as expiring soon. */
 const CERTIFICATE_WARNING_DAYS = 30;
@@ -141,6 +145,7 @@ export function DashboardPanel({ onNavigate }: { onNavigate: (target: DashboardT
   const [update, setUpdate] = useState<UpdateInfo | null>(null);
   const t = useT(messages);
   const tUpdate = useT(updateMessages);
+  const tBackup = useT(backupMessages);
 
   /** Loads the state of the update check with the dashboard; a failure only hides that line. */
   useEffect(() => {
@@ -207,6 +212,10 @@ export function DashboardPanel({ onNavigate }: { onNavigate: (target: DashboardT
   if (counts && counts.conflictCopies > 0) attention.push({ text: t('attentionConflicts', { count: counts.conflictCopies }), target: 'vaults', label: t('vaultFiles') });
   if (certificateDays !== null && certificateDays < CERTIFICATE_WARNING_DAYS) attention.push({ text: t('attentionCertificate', { count: Math.max(certificateDays, 0) }) });
   if (logins && logins.adminLast24Hours.failure > 0) attention.push({ text: t('attentionFailedAdmin', { count: logins.adminLast24Hours.failure }) });
+  const backup = data?.backup ?? null;
+  for (const problem of backup && now ? backupProblems(backup, now) : []) attention.push({ text: problem, target: 'backups', label: tBackup('title') });
+  // A fresh install: only the administrator from the setup and no vaults yet.
+  const fresh = counts !== null && counts.vaults === 0 && counts.deletedVaults === 0 && counts.users === 0 && counts.admins === 1;
 
   return (
     <div className="grid gap-6">
@@ -262,6 +271,19 @@ export function DashboardPanel({ onNavigate }: { onNavigate: (target: DashboardT
                 </li>
               ))}
             </ul>
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {fresh && (
+        <Alert>
+          <ArchiveRestoreIcon />
+          <AlertTitle>{t('freshTitle')}</AlertTitle>
+          <AlertDescription>
+            <p>{t('freshDescription')}</p>
+            <Button variant="outline" size="sm" className="mt-2" onClick={/** Opens the backups. */ () => onNavigate('backups')}>
+              {t('freshAction')} <ArrowRightIcon />
+            </Button>
           </AlertDescription>
         </Alert>
       )}
@@ -447,7 +469,7 @@ export function DashboardPanel({ onNavigate }: { onNavigate: (target: DashboardT
               </Card>
             )}
 
-            <Card className="xl:col-span-2">
+            <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2"><HardDriveIcon className="size-4 text-primary" /> {t('dataStorage')}</CardTitle>
                 <CardDescription>{t('dataStorageDescription')}</CardDescription>
@@ -468,6 +490,41 @@ export function DashboardPanel({ onNavigate }: { onNavigate: (target: DashboardT
                   <Fact label={t('dataDirectory')}>{data.storage.dataDir}</Fact>
                   {data.storage.source && <Fact label={t('sourceOnHost')}><span className="break-all">{data.storage.source}</span></Fact>}
                 </dl>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2"><ArchiveIcon className="size-4 text-primary" /> {tBackup('title')}</CardTitle>
+                <CardDescription>{t('backupsDescription')}</CardDescription>
+                <CardAction>
+                  <Button variant="outline" size="sm" onClick={/** Opens the backups. */ () => onNavigate('backups')}>
+                    {t('details')} <ArrowRightIcon />
+                  </Button>
+                </CardAction>
+              </CardHeader>
+              <CardContent>
+                {backup ? (
+                  <dl className="grid gap-2.5">
+                    <Fact label={tBackup('lastBackup')}>
+                      {backup.lastSuccess?.finishedAt ? (
+                        <span className="inline-flex flex-wrap items-center gap-2">
+                          {formatDateTime(backup.lastSuccess.finishedAt)}
+                          {backup.lastRun?.success === false && <Badge variant="destructive">{tBackup('failed')}</Badge>}
+                        </span>
+                      ) : backup.lastRun?.success === false ? <Badge variant="destructive">{tBackup('failed')}</Badge> : tBackup('never')}
+                    </Fact>
+                    <Fact label={tBackup('nextBackup')}>{backup.nextRunAt ? formatDateTime(backup.nextRunAt) : tBackup('off')}</Fact>
+                    <Fact label={tBackup('passphrase')}>
+                      {backup.passphrase === 'ok'
+                        ? tBackup('passphraseOk')
+                        : <Badge variant="destructive">{tBackup(backup.passphrase === 'missing' ? 'passphraseMissing' : backup.passphrase === 'tooShort' ? 'passphraseTooShort' : 'passphraseUnreadable')}</Badge>}
+                    </Fact>
+                    <Fact label={tBackup('folder')}><span className="break-all">{backup.storageSource && backup.storageSource !== '/' ? backup.storageSource : backup.directory}</span></Fact>
+                  </dl>
+                ) : (
+                  <p className="text-sm text-muted-foreground">{t('notAvailable')}</p>
+                )}
               </CardContent>
             </Card>
           </div>

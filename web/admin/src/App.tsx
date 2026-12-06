@@ -20,6 +20,7 @@ import {
   GaugeIcon,
   HistoryIcon,
   HardDriveIcon,
+  ArchiveIcon,
   SendIcon,
   EllipsisIcon,
   PencilIcon,
@@ -121,6 +122,7 @@ import { clearSearchField, overlayOpen, useShortcuts, type ShortcutHandler } fro
 import shortcutsText from '@/i18n/shortcuts';
 import settingsSectionsText from '@/i18n/settings-sections';
 import { SettingsLayout } from '@/components/settings-layout';
+import { BackupsPanel } from '@/components/backups';
 import { matchesTableSearch, timestampSortValue } from '@shared/table-data';
 
 type Message = { kind: 'notice' | 'error'; text: string } | null;
@@ -1497,6 +1499,7 @@ export default function App() {
                 { id: 'versions', label: tSettings('versions'), icon: HistoryIcon, content: <VersionSettingsPanel /> },
                 { id: 'updates', label: tSettings('updates'), icon: CircleArrowUpIcon, content: <UpdateSettingsPanel /> },
                 { id: 'audit', label: tSettings('audit'), icon: ScrollTextIcon, content: <AuditSettingsPanel /> },
+                { id: 'backups', label: tSettings('backups'), icon: ArchiveIcon, content: <BackupsPanel /> },
                 { id: 'storage', label: tSettings('storage'), icon: HardDriveIcon, content: <DataStoragePanel storage={storage} /> }
               ]}
             />
@@ -1512,7 +1515,12 @@ export default function App() {
                * Opens the admin section a dashboard card links to.
                * @param target - The section to open.
                */ (target) => {
-                setTab(target);
+                if (target === 'backups') {
+                  setTab('settings');
+                  setSettingsArea('backups');
+                } else {
+                  setTab(target);
+                }
                 setPermFile(null);
                 setMessage(null);
               }}

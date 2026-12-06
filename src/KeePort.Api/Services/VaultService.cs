@@ -266,6 +266,33 @@ public sealed class VaultService
         };
     }
 
+    /// <summary>
+    /// Runs an action while no vault can be written: takes every write lock in a fixed order, so saves wait (they do not
+    /// fail) until the action ends. Used to copy the database and the vault files as one consistent state.
+    /// </summary>
+    /// <param name="action">The action to run.</param>
+    /// <param name="cancellationToken">Cancels waiting for the locks.</param>
+    public async Task RunExclusiveAsync(Func<Task> action, CancellationToken cancellationToken)
+    {
+        var taken = 0;
+        try
+        {
+            foreach (var writeLock in _writeLocks)
+            {
+                await writeLock.WaitAsync(cancellationToken);
+                taken++;
+            }
+            await action();
+        }
+        finally
+        {
+            for (var i = 0; i < taken; i++)
+            {
+                _writeLocks[i].Release();
+            }
+        }
+    }
+
     /// <summary>The folder that holds the kept earlier versions, one subfolder per vault.</summary>
     public string VersionDirectory => Path.Combine(_db.DataDir, "vault-versions");
 

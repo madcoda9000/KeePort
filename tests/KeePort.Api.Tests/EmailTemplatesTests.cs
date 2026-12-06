@@ -10,7 +10,9 @@ public class EmailTemplatesTests
         ["site"] = "https://vault.example.test", ["time"] = "2026-11-26 10:00 UTC", ["device"] = "Firefox 120 (Linux)", ["ip"] = "192.0.2.1",
         ["email"] = "anna@example.test", ["label"] = "Pixel 8", ["count"] = "12", ["minutes"] = "15", ["date"] = "2026-12-01", ["days"] = "5",
         ["free"] = "0.8 GB", ["total"] = "100.0 GB", ["sender"] = "anna", ["expires"] = "2026-12-01 10:00 UTC", ["views"] = "1",
-        ["version"] = "0.29.0", ["current"] = "0.28.1"
+        ["version"] = "0.29.0", ["current"] = "0.28.1", ["reason"] = "The disk is full.", ["last"] = "2026-12-04 20:00 UTC",
+        ["file"] = "keeport-backup-20261206-210000-v0.33.0.kpbak", ["backupTime"] = "2026-12-06 20:00 UTC", ["user"] = "admin",
+        ["summary"] = "Complete restore: 3 accounts, 2 vaults."
     };
 
     /// <summary>Checks that every template renders in every language without missing texts or unfilled placeholders.</summary>
@@ -18,7 +20,7 @@ public class EmailTemplatesTests
     public void Every_Template_Renders_In_Every_Language()
     {
         var kinds = typeof(EmailTemplates.Kinds).GetFields().Select(/* Template name. */ f => (string)f.GetValue(null)!).ToList();
-        Assert.Equal(22, kinds.Count);
+        Assert.Equal(26, kinds.Count);
         foreach (var language in new[] { "en", "de", "fr" })
         {
             foreach (var kind in kinds)

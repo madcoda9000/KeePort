@@ -61,6 +61,18 @@ public static class AuditActions
     public const string ShareRevoked = nameof(ShareRevoked);
     public const string ShareSettingsChanged = nameof(ShareSettingsChanged);
 
+    public const string BackupCreated = nameof(BackupCreated);
+    public const string BackupFailed = nameof(BackupFailed);
+    public const string BackupVerified = nameof(BackupVerified);
+    public const string BackupDeleted = nameof(BackupDeleted);
+    public const string BackupDownloaded = nameof(BackupDownloaded);
+    public const string BackupUploaded = nameof(BackupUploaded);
+    public const string BackupSettingsChanged = nameof(BackupSettingsChanged);
+    public const string RestorePreviewed = nameof(RestorePreviewed);
+    public const string RestoreStarted = nameof(RestoreStarted);
+    public const string RestoreCompleted = nameof(RestoreCompleted);
+    public const string RestoreFailed = nameof(RestoreFailed);
+
     /// <summary>Every known tag with its category, in the order shown in the admin console's filter.</summary>
     public static readonly IReadOnlyList<AuditActionDto> All =
     [
@@ -77,7 +89,10 @@ public static class AuditActions
         new(AppPasswordCreated, "webdav"), new(AppPasswordRevoked, "webdav"),
         new(RateLimitsChanged, "settings"), new(AuditRetentionChanged, "settings"), new(VersionSettingsChanged, "settings"), new(UpdateSettingsChanged, "settings"),
         new(EmailSettingsChanged, "settings"), new(TestEmailSent, "settings"), new(MfaSettingsChanged, "settings"),
-        new(ShareCreated, "share"), new(ShareSent, "share"), new(ShareViewed, "share"), new(ShareRevoked, "share"), new(ShareSettingsChanged, "share")
+        new(ShareCreated, "share"), new(ShareSent, "share"), new(ShareViewed, "share"), new(ShareRevoked, "share"), new(ShareSettingsChanged, "share"),
+        new(BackupCreated, "backup"), new(BackupFailed, "backup"), new(BackupVerified, "backup"), new(BackupDeleted, "backup"),
+        new(BackupDownloaded, "backup"), new(BackupUploaded, "backup"), new(BackupSettingsChanged, "backup"),
+        new(RestorePreviewed, "backup"), new(RestoreStarted, "backup"), new(RestoreCompleted, "backup"), new(RestoreFailed, "backup")
     ];
 
     private static readonly Dictionary<string, string> Categories = All.ToDictionary(/* Tag. */ a => a.Action, /* Category. */ a => a.Category);

@@ -5,6 +5,31 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.33.0] - 2026-12-06
+
+### Added
+
+- **Encrypted backups of all data.** Every day (default 21:00) KeePort writes one file with accounts, vaults and their versions, settings, secret links, the audit log, the WebDAV log, the e-mail log, the admin certificate and the data-protection keys into the backup folder, `KEEPORT_BACKUP_PATH` (mounted at `/backups`).
+  - Encrypted with AES-256-GCM in blocks under a random key per backup, wrapped with a key derived from `KEEPORT_BACKUP_PASSPHRASE` (or `KEEPORT_BACKUP_PASSPHRASE_FILE`, e.g. a Docker secret) with Argon2id. KeePort never stores the passphrase; without one, no backups are made.
+  - Made while KeePort keeps running: the database with SQLite's online backup, the vault files while saves wait for a moment.
+  - Checked right after writing and the newest one again once a week; old backups are deleted after 90 days (adjustable), the newest always stays; a backup missed while KeePort was off runs a few minutes after the next start.
+  - **Admin → Settings → Backups:** passphrase state with a short key ID, folder and free space, time and retention, the backup files with *Back up now*, *Check now*, download, delete and upload, and the history of runs.
+  - E-mail to the administrators when a backup or check fails and when there was no successful backup for two days (can be turned off in the e-mail settings); no e-mail when a backup works. The dashboard has a backup card, and problems are listed under *Needs attention*.
+  - New audit log area *Backups*: `BackupCreated`, `BackupFailed`, `BackupVerified`, `BackupDeleted`, `BackupDownloaded`, `BackupUploaded`, `BackupSettingsChanged`, `RestorePreviewed`, `RestoreStarted`, `RestoreCompleted`, `RestoreFailed`.
+- **Restore wizard with a "what if".** Before anything changes, it shows for every account, vault, setting, the secret links and the logs whether the backup would add, overwrite or remove it, marks vaults that were changed after the backup, and exports the comparison as CSV.
+  - **Complete restore**, or **choose what to restore**: single accounts and vaults (overwrite as a new revision, the current state stays a version, or add as a copy), the settings, missing secret links, and per log keep, merge or replace.
+  - The signed-in administrator is never overwritten; an account with the same name in the backup hands its vault permissions and app passwords over.
+  - Confirmed with the account password. KeePort then backs up the current state, restarts and applies the restore before it serves anything again; on failure it keeps the previous state. After a complete restore the previous state stays in `/data/.before-restore-…` for 7 days. Administrators get an e-mail.
+  - Works on a fresh install too: the dashboard offers **Restore from a backup** while there are no vaults and no other accounts, and backups from elsewhere can be uploaded. Backups made with another passphrase ask for it.
+- `TZ` in `.env` sets the server's time zone (e.g. `Europe/Berlin`); the image now contains the time zone data (`tzdata`), so the daily backup follows summer and winter time.
+
+### Changed
+
+- **KeePort Connect is in the [Chrome Web Store](https://chromewebstore.google.com/detail/keeport-connect/ffjhbcoajeocklbenmjalhmbjiadcikg)** for Chrome, Edge and Brave and updates itself from there; the README, the deployment guide and the wiki link to it. Firefox still installs from the release ZIP while addons.mozilla.org reviews it; loading the unpacked ZIP stays possible for testing.
+- Store notes: the Chrome field "Additional instructions" takes at most 500 characters, so the reviewer notes have a short version for it; the AMO description must be written in Markdown.
+- `docker-compose.yml` mounts a second volume, `/backups` (`KEEPORT_BACKUP_PATH`, default the Docker volume `keeport-backups`), and passes `TZ`, `KEEPORT_BACKUP_PASSPHRASE` and `KEEPORT_BACKUP_PASSPHRASE_FILE`; `.env.example` explains them.
+- Deployment guide: the Synology and QNAP steps set up the backup folder and passphrase, and "Backup & restore" describes the built-in backups and the restore; the manual `tar` way stays as an alternative.
+
 ## [0.32.4] - 2026-12-05
 
 ### Changed
@@ -779,6 +804,7 @@ First beta release.
 - Login and setup share a configurable per-IP rate limit; session checks and sign-out are exempt. WebDAV has a separate configurable limit applied before authentication.
 - Admin accounts can only sign in to the Admin console; Vault and WebDAV require a separate user account. Admin sessions are scoped to the Admin API, so existing admins need to sign in again after updating.
 
+[0.33.0]: https://github.com/madcoda9000/KeePort/compare/v0.32.4...v0.33.0
 [0.32.4]: https://github.com/madcoda9000/KeePort/compare/v0.32.3...v0.32.4
 [0.32.3]: https://github.com/madcoda9000/KeePort/compare/v0.32.2...v0.32.3
 [0.32.2]: https://github.com/madcoda9000/KeePort/compare/v0.32.1...v0.32.2

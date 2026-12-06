@@ -38,12 +38,16 @@ RUN dotnet publish src/KeePort.Api/KeePort.Api.csproj -c Release -r "$(cat /tmp/
       -o /app/publish --no-restore
 
 # Files for the runtime stage, prepared here so it needs no RUN: the keeport user (UID/GID 1000, as before 0.28),
-# its home and data folders, and the keeport-admin helper.
+# its home, data and backup folders, the keeport-admin helper and the time zone data (tzdata, the same files on every
+# architecture), so TZ=Europe/Berlin works for the time of the daily backup.
 FROM --platform=$BUILDPLATFORM node:22-alpine AS rootfs
 COPY --from=runtime-base /etc/passwd /etc/group /rootfs/etc/
-RUN echo 'keeport:x:1000:1000::/home/keeport:/sbin/nologin' >> /rootfs/etc/passwd \
+RUN apk add --no-cache tzdata \
+    && mkdir -p /rootfs/usr/share \
+    && cp -r /usr/share/zoneinfo /rootfs/usr/share/zoneinfo \
+    && echo 'keeport:x:1000:1000::/home/keeport:/sbin/nologin' >> /rootfs/etc/passwd \
     && echo 'keeport:x:1000:keeport' >> /rootfs/etc/group \
-    && mkdir -p /rootfs/data /rootfs/home/keeport /rootfs/usr/local/bin \
+    && mkdir -p /rootfs/data /rootfs/backups /rootfs/home/keeport /rootfs/usr/local/bin \
     && printf '#!/bin/sh\n# Emergency commands, e.g. keeport-admin reset-mfa <username>\nexec dotnet /app/KeePort.Api.dll "$@"\n' \
          > /rootfs/usr/local/bin/keeport-admin \
     && chmod 755 /rootfs/usr/local/bin/keeport-admin
@@ -60,12 +64,15 @@ LABEL org.opencontainers.image.title="KeePort" \
       org.opencontainers.image.revision="$REVISION"
 COPY --from=rootfs /rootfs/etc/passwd /rootfs/etc/group /etc/
 COPY --from=rootfs /rootfs/usr/local/bin/keeport-admin /usr/local/bin/
+COPY --from=rootfs /rootfs/usr/share/zoneinfo /usr/share/zoneinfo
 COPY --from=rootfs --chown=1000:1000 /rootfs/data /data
+COPY --from=rootfs --chown=1000:1000 /rootfs/backups /backups
 COPY --from=rootfs --chown=1000:1000 /rootfs/home/keeport /home/keeport
 COPY --from=api-build --chown=1000:1000 /app/publish /app
 WORKDIR /app
 ENV ASPNETCORE_URLS=http://+:8080 \
     KeePort__DataDir=/data \
+    KeePort__BackupDir=/backups \
     KeePort__CookieSecure=true
 USER keeport
 EXPOSE 8080 8081

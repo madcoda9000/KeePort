@@ -2,7 +2,7 @@ services:
   keeport:
     # The ready-made image of this release. "docker compose up -d" downloads it; "docker compose up -d --build"
     # builds it from this folder instead (needs the full source code). KEEPORT_IMAGE switches to Docker Hub.
-    image: ${KEEPORT_IMAGE:-ghcr.io/madcoda9000/keeport}:${KEEPORT_VERSION:-0.32.4}
+    image: ${KEEPORT_IMAGE:-ghcr.io/madcoda9000/keeport}:${KEEPORT_VERSION:-0.33.0}
     build: .
     container_name: keeport
     restart: unless-stopped
@@ -23,12 +23,21 @@ services:
       # Passkeys: normally the domain the page is opened with; set these only if that does not work behind your proxy.
       KeePort__PasskeyRpId: ${KEEPORT_PASSKEY_RP_ID:-}
       KeePort__PasskeyOrigins: ${KEEPORT_PASSKEY_ORIGINS:-}
+      # The server's time zone, e.g. Europe/Berlin; the daily backup runs at its time in this zone.
+      TZ: ${TZ:-UTC}
+      # Backups: the passphrase that encrypts them (at least 16 characters), or a file that holds it (Docker secret).
+      KeePort__BackupDir: /backups
+      KeePort__BackupPassphrase: ${KEEPORT_BACKUP_PASSPHRASE:-}
+      KeePort__BackupPassphraseFile: ${KEEPORT_BACKUP_PASSPHRASE_FILE:-}
     ports:
       - "${KEEPORT_HTTP_HOST_PORT:-8080}:8080"
       - "${KEEPORT_ADMIN_BIND:-0.0.0.0}:${KEEPORT_ADMIN_HOST_PORT:-8081}:8081"
     volumes:
       # A named volume by default; set KEEPORT_DATA to a folder (e.g. ./data) to use a bind mount.
       - ${KEEPORT_DATA:-keeport-data}:/data
+      # Where the encrypted backups go; best a folder on another disk or share, e.g. KEEPORT_BACKUP_PATH=/volume2/backup/keeport.
+      - ${KEEPORT_BACKUP_PATH:-keeport-backups}:/backups
 
 volumes:
   keeport-data:
+  keeport-backups:
