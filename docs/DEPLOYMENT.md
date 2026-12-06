@@ -21,7 +21,7 @@
 All paths use the same `docker-compose.yml` and end with the same [first steps in the admin console](#-first-steps-in-the-admin-console). It starts the ready-made image of the release (`amd64` and `arm64`) from GitHub, so nothing has to be built on the NAS. See [the image](#-the-image) for Docker Hub, verifying the image and building it yourself.
 
 > [!IMPORTANT]
-> Always install a **release** (for example `v0.33.1`), not the development branch. The latest version is listed on the [Releases page](https://github.com/madcoda9000/KeePort/releases). The examples below use `v0.33.1`.
+> Always install a **release** (for example `v0.33.2`), not the development branch. The latest version is listed on the [Releases page](https://github.com/madcoda9000/KeePort/releases). The examples below use `v0.33.2`.
 
 ## 🧩 How the pieces fit together
 
@@ -124,8 +124,8 @@ ssh your-user@192.168.1.20
 cd /volume1/docker
 
 # Download and unpack the release
-curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.33.1.tar.gz | tar xz
-mv KeePort-0.33.1 keeport
+curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.33.2.tar.gz | tar xz
+mv KeePort-0.33.2 keeport
 
 # Data folder outside the app folder, writable by the container user (UID 1000)
 sudo mkdir -p /volume1/docker/keeport-data
@@ -228,8 +228,8 @@ KeePort backs itself up every day (at 21:00 by default) into `KEEPORT_BACKUP_PAT
 ssh admin@192.168.1.30
 cd /share/Container
 
-curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.33.1.tar.gz | tar xz
-mv KeePort-0.33.1 keeport
+curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.33.2.tar.gz | tar xz
+mv KeePort-0.33.2 keeport
 
 mkdir -p /share/Container/keeport-data
 chown -R 1000:1000 /share/Container/keeport-data
@@ -298,8 +298,8 @@ For a home server or VPS with Docker Engine and the Compose v2 plugin.
 
 ```bash
 mkdir keeport && cd keeport
-curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.33.1/docker-compose.yml
-curl -fsSL https://raw.githubusercontent.com/madcoda9000/KeePort/v0.33.1/.env.example -o .env
+curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.33.2/docker-compose.yml
+curl -fsSL https://raw.githubusercontent.com/madcoda9000/KeePort/v0.33.2/.env.example -o .env
 docker compose up -d
 docker compose logs keeport | grep -i "setup token"
 ```
@@ -604,7 +604,7 @@ Since 0.29, KeePort tells administrators about a new version itself: after signi
 ```bash
 cd /volume1/docker                         # QNAP: cd /share/Container
 sudo bash keeport/scripts/keeport-update.sh          # latest release
-sudo bash keeport/scripts/keeport-update.sh v0.33.1   # or a specific one
+sudo bash keeport/scripts/keeport-update.sh v0.33.2   # or a specific one
 ```
 
 On QNAP, prefix the command with `BASE_DIR=/share/Container`. The script:
@@ -613,7 +613,7 @@ On QNAP, prefix the command with `BASE_DIR=/share/Container`. The script:
 2. Reads `KEEPORT_DATA` from your `.env` and warns if your data is in a Docker volume ([why that matters](#move-data-from-the-docker-volume-to-a-folder)).
 3. Warns if your `docker-compose.yml` has own changes that the update would replace ([use an override file](#own-additions-to-docker-composeyml)).
 4. Stops KeePort and backs up the data to `keeport-backups/keeport-data-v<old>-<time>.tgz`.
-5. Moves the old version to `keeport-old-v<old>-<time>`, unpacks the new release as `keeport`, and keeps your `.env`, your `docker-compose.override.yml` and your data.
+5. Moves the old version to `keeport-old-v<old>-<time>`, unpacks the new release as `keeport`, and keeps your `.env`, your `docker-compose.override.yml` and your data. Data and backup folders inside the KeePort folder (e.g. `KEEPORT_BACKUP_PATH=/volume1/docker/keeport/backups`) are moved into the new version; a missing backup folder is created for UID 1000. Folders outside the KeePort folder are still the safer choice.
 6. Downloads the image of the new release and starts KeePort, then waits until it reports healthy. If the image cannot be downloaded, it builds it from the source code instead (or always, with `BUILD=1`). **If the start fails or the container does not become healthy, it restores the previous version automatically** — with its previous image, so nothing has to be built or downloaded for that.
 
 It never deletes anything — it prints the cleanup commands at the end. If `.env` contains `KEEPORT_VERSION`, the script warns you: that line keeps the image at one version. Set `YES=1` to skip the confirmation prompt, e.g. in a scheduled task (for a password manager, updating by hand after reading the changelog is the safer habit).
@@ -648,8 +648,8 @@ Before it stops KeePort, the update script compares your `docker-compose.yml` wi
 ```bash
 cd /volume1/docker                # QNAP: cd /share/Container
 mv keeport keeport-old
-curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.33.1.tar.gz | tar xz
-mv KeePort-0.33.1 keeport
+curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.33.2.tar.gz | tar xz
+mv KeePort-0.33.2 keeport
 cp keeport-old/.env keeport/
 cp keeport-old/docker-compose.override.yml keeport/ 2>/dev/null || true   # if you have one
 cd keeport
@@ -663,11 +663,11 @@ Delete `keeport-old` once everything works. If you installed via Container Manag
 
 ```bash
 cd keeport
-curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.33.1/docker-compose.yml   # .env stays
+curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.33.2/docker-compose.yml   # .env stays
 docker compose up -d
 ```
 
-If you cloned the repository and build yourself: `git fetch --tags && git checkout v0.33.1 && docker compose up -d --build`.
+If you cloned the repository and build yourself: `git fetch --tags && git checkout v0.33.2 && docker compose up -d --build`.
 
 ## 📦 The image
 
@@ -678,12 +678,12 @@ Each release is published as a ready-made image for `linux/amd64` and `linux/arm
 | GitHub (default) | `ghcr.io/madcoda9000/keeport` | no download limits |
 | Docker Hub | `docker.io/madcoda9000/keeport` | also found by the Synology Container Manager registry search |
 
-Tags: the exact version (`0.33.1`), the newest patch of a minor version (`0.32`) and `latest`. `docker-compose.yml` names the exact version of its release, so an update never happens by accident. To use Docker Hub, set `KEEPORT_IMAGE=docker.io/madcoda9000/keeport` in `.env`.
+Tags: the exact version (`0.33.2`), the newest patch of a minor version (`0.32`) and `latest`. `docker-compose.yml` names the exact version of its release, so an update never happens by accident. To use Docker Hub, set `KEEPORT_IMAGE=docker.io/madcoda9000/keeport` in `.env`.
 
 **Verify an image.** GitHub keeps a signed record of the commit and workflow each image was built from. With the [GitHub CLI](https://cli.github.com/):
 
 ```bash
-gh attestation verify oci://ghcr.io/madcoda9000/keeport:0.33.1 -R madcoda9000/KeePort
+gh attestation verify oci://ghcr.io/madcoda9000/keeport:0.33.2 -R madcoda9000/KeePort
 ```
 
 The digest is the same on both registries, so the check also covers the Docker Hub image.
@@ -819,7 +819,7 @@ Use an absolute path for `KEEPORT_DATA`. A relative path such as `./keeport-data
 |---|---|---|
 | `KEEPORT_HTTP_HOST_PORT` | `8080` | Host port for the web vault and WebDAV. Use e.g. `8090` on QNAP. |
 | `KEEPORT_DATA` | `keeport-data` | Docker volume name, or a folder for a bind mount (must belong to UID 1000). Use an absolute path; `./…` is relative to the KeePort folder. Check the result in **Admin → Settings → Data storage**. |
-| `KEEPORT_BACKUP_PATH` | `keeport-backups` | Folder (or Docker volume) for the encrypted backups, mounted at `/backups`; must belong to UID 1000. Best on another disk or share. See [Backup & restore](#-backup--restore). |
+| `KEEPORT_BACKUP_PATH` | `keeport-backups` | Folder (or Docker volume) for the encrypted backups, mounted at `/backups`; must belong to UID 1000. Best on another disk or share, and not inside the KeePort folder or the `keeport-backups` folder of the update script. See [Backup & restore](#-backup--restore). |
 | `KEEPORT_BACKUP_PASSPHRASE` | *(empty: no backups)* | Encrypts the backups, at least 16 characters. Keep it outside KeePort as well; without it no backup can be restored. |
 | `KEEPORT_BACKUP_PASSPHRASE_FILE` | *(empty)* | Instead of the passphrase: a file inside the container that holds it, e.g. a Docker secret (`/run/secrets/keeport_backup`). |
 | `TZ` | `UTC` | The server's time zone, e.g. `Europe/Berlin`; the daily backup runs at its time in this zone, also across the change to summer time. |

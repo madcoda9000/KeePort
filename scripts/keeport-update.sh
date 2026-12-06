@@ -13,7 +13,8 @@
 #   IGNORE_COMPOSE_CHANGES=1   update even though docker-compose.yml was edited (the edits are not carried over)
 #
 # What it does: backs up the data, puts the new release next to the old one, keeps your .env, your
-# docker-compose.override.yml (own additions such as an extra network, since 0.33.1) and your data,
+# docker-compose.override.yml (own additions such as an extra network, since 0.33.1), your data and backup folders
+# (also when they are inside the KeePort folder; a missing backup folder is created, since 0.33.2),
 # downloads the ready-made image (since 0.28; it builds the image itself if the download fails or BUILD=1 is set),
 # starts KeePort, and restores the previous version automatically if the update fails.
 # It never deletes anything; cleanup commands are printed at the end.
@@ -73,16 +74,40 @@ if [ "v$CURRENT" = "$TARGET" ] && [ "${FORCE:-0}" != "1" ]; then
   exit 0
 fi
 
-# --- Data location from .env -------------------------------------------------
-KEEPORT_DATA="$(sed -nE 's/^[[:space:]]*KEEPORT_DATA=(.*)$/\1/p' "$APP_DIR/.env" | tail -1 | tr -d "\"' \r")"
+# --- Data and backup locations from .env ---------------------------------------
+# Reads one setting from .env, without quotes and spaces.
+env_value() { sed -nE "s/^[[:space:]]*$1=(.*)\$/\\1/p" "$APP_DIR/.env" | tail -1 | tr -d "\"' \r"; }
+
+# Prints the path of a folder below the app folder relative to it (e.g. "data" for ./data or $APP_DIR/data), or nothing.
+inside_app() {
+  case "$1" in
+    ./*) printf '%s' "${1#./}" ;;
+    "$APP_DIR"/*) printf '%s' "${1#"$APP_DIR"/}" ;;
+  esac
+}
+
+KEEPORT_DATA="$(env_value KEEPORT_DATA)"
 DATA_INSIDE_APP=""   # relative path if the data lives inside the app folder (e.g. ./data)
 case "$KEEPORT_DATA" in
   ""|keeport-data) DATA_KIND="volume"; VOLUME="${APP_NAME}_keeport-data" ;;
-  /*)              DATA_KIND="folder"; DATA_PATH="$KEEPORT_DATA" ;;
+  /*|./*)          DATA_KIND="folder"; DATA_INSIDE_APP="$(inside_app "$KEEPORT_DATA")"
+                   DATA_PATH="${DATA_INSIDE_APP:+$APP_DIR/$DATA_INSIDE_APP}"; DATA_PATH="${DATA_PATH:-$KEEPORT_DATA}" ;;
   ../*)            DATA_KIND="folder"; DATA_PATH="$APP_DIR/$KEEPORT_DATA" ;;
-  ./*)             DATA_KIND="folder"; DATA_INSIDE_APP="${KEEPORT_DATA#./}"; DATA_PATH="$APP_DIR/$DATA_INSIDE_APP" ;;
   *)               DATA_KIND="volume"; VOLUME="${APP_NAME}_${KEEPORT_DATA}" ;;
 esac
+
+# The folder for KeePort's own encrypted backups (since 0.33); a name without a slash is a Docker volume.
+KEEPORT_BACKUP_PATH="$(env_value KEEPORT_BACKUP_PATH)"
+BACKUPS_PATH=""        # the folder on the host, if it is a folder
+BACKUPS_INSIDE_APP=""  # relative path if it lives inside the app folder
+case "$KEEPORT_BACKUP_PATH" in
+  /*|./*) BACKUPS_INSIDE_APP="$(inside_app "$KEEPORT_BACKUP_PATH")"
+          BACKUPS_PATH="${BACKUPS_INSIDE_APP:+$APP_DIR/$BACKUPS_INSIDE_APP}"; BACKUPS_PATH="${BACKUPS_PATH:-$KEEPORT_BACKUP_PATH}" ;;
+  ../*)   BACKUPS_PATH="$APP_DIR/$KEEPORT_BACKUP_PATH" ;;
+esac
+for inside in "$DATA_INSIDE_APP" "$BACKUPS_INSIDE_APP"; do
+  [ -n "$inside" ] && warn "$APP_DIR/$inside is inside the KeePort folder, which every update replaces. It is carried over, but a folder outside it is safer (DEPLOYMENT.md -> Configuration reference)."
+done
 
 if [ "$DATA_KIND" = "volume" ]; then
   docker volume inspect "$VOLUME" >/dev/null 2>&1 || die "Docker volume $VOLUME not found - where is the data? (check KEEPORT_DATA in .env)"
@@ -165,15 +190,24 @@ cp -p "$OLD_DIR/.env" "$APP_DIR/.env"
 for name in "${OVERRIDES[@]}"; do
   cp -p "$OLD_DIR/$name" "$APP_DIR/$name"
 done
-PINNED="$(sed -nE 's/^[[:space:]]*KEEPORT_VERSION=(.*)$/\1/p' "$APP_DIR/.env" | tail -1 | tr -d "\"' \r")"
+PINNED="$(env_value KEEPORT_VERSION)"
 if [ -n "$PINNED" ] && [ "v${PINNED#v}" != "$TARGET" ]; then
   warn "KEEPORT_VERSION=$PINNED in .env keeps the image at that version. Remove the line to run $TARGET."
 fi
 # Removed in 0.2.1; a wrong value made the admin console unreachable.
 sed -i '/^[#[:space:]]*KEEPORT_ADMIN_PORT=/d' "$APP_DIR/.env"
-if [ -n "$DATA_INSIDE_APP" ]; then
-  mkdir -p "$(dirname "$APP_DIR/$DATA_INSIDE_APP")"
-  mv "$OLD_DIR/$DATA_INSIDE_APP" "$APP_DIR/$DATA_INSIDE_APP"
+# Folders inside the old app folder (data, backups) move into the new one.
+for inside in "$DATA_INSIDE_APP" "$BACKUPS_INSIDE_APP"; do
+  if [ -n "$inside" ] && [ -e "$OLD_DIR/$inside" ]; then
+    mkdir -p "$(dirname "$APP_DIR/$inside")"
+    mv "$OLD_DIR/$inside" "$APP_DIR/$inside"
+  fi
+done
+# Docker on a NAS does not create a missing folder for a bind mount, so the backup folder is created here.
+if [ -n "$BACKUPS_PATH" ] && [ ! -d "$BACKUPS_PATH" ]; then
+  info "Creating the backup folder $BACKUPS_PATH"
+  mkdir -p "$BACKUPS_PATH"
+  chown 1000:1000 "$BACKUPS_PATH"
 fi
 
 # Restores the previous version after a failed update and exits.
@@ -181,9 +215,12 @@ rollback() {
   warn "$1 - restoring v$CURRENT"
   compose "$APP_DIR" logs --tail 40 "$CONTAINER" || true
   compose "$APP_DIR" down || true
-  if [ -n "$DATA_INSIDE_APP" ]; then
-    mv "$APP_DIR/$DATA_INSIDE_APP" "$OLD_DIR/$DATA_INSIDE_APP"
-  fi
+  for inside in "$DATA_INSIDE_APP" "$BACKUPS_INSIDE_APP"; do
+    if [ -n "$inside" ] && [ -e "$APP_DIR/$inside" ]; then
+      mkdir -p "$(dirname "$OLD_DIR/$inside")"
+      mv "$APP_DIR/$inside" "$OLD_DIR/$inside"
+    fi
+  done
   mv "$APP_DIR" "$BASE_DIR/$APP_NAME-failed-$TARGET-$STAMP"
   mv "$OLD_DIR" "$APP_DIR"
   # The previous image is still on this machine, so nothing needs to be built or downloaded.
