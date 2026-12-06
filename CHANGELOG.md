@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.33.1] - 2026-12-06
+
+### Added
+
+- **Own additions to `docker-compose.yml` survive updates:** put them into `docker-compose.override.yml` in the KeePort folder — Docker Compose reads it automatically, and the update script now keeps it like `.env`. The deployment guide has an example for an extra network, e.g. the one of a Cloudflare tunnel.
+
+### Fixed
+
+- Update script: an edited `docker-compose.yml` was silently replaced by the new release, so additions such as an extra network were lost. The script now compares it with the original of the installed version before it stops anything, shows the changes and asks (with `YES=1` it stops; `IGNORE_COMPOSE_CHANGES=1` updates anyway).
+- Update script: when Docker Compose rejected the installed `docker-compose.yml` (e.g. `mac_address` in a network with Compose 2.20 on Synology), the update stopped at "Stopping KeePort". It now stops the container directly in that case, and checks before the start that the new `docker-compose.yml` and the override fit together, restoring the previous version if not.
+
 ## [0.33.0] - 2026-12-06
 
 ### Added
@@ -804,6 +815,7 @@ First beta release.
 - Login and setup share a configurable per-IP rate limit; session checks and sign-out are exempt. WebDAV has a separate configurable limit applied before authentication.
 - Admin accounts can only sign in to the Admin console; Vault and WebDAV require a separate user account. Admin sessions are scoped to the Admin API, so existing admins need to sign in again after updating.
 
+[0.33.1]: https://github.com/madcoda9000/KeePort/compare/v0.33.0...v0.33.1
 [0.33.0]: https://github.com/madcoda9000/KeePort/compare/v0.32.4...v0.33.0
 [0.32.4]: https://github.com/madcoda9000/KeePort/compare/v0.32.3...v0.32.4
 [0.32.3]: https://github.com/madcoda9000/KeePort/compare/v0.32.2...v0.32.3

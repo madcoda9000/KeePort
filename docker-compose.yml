@@ -1,8 +1,10 @@
+# Own additions (an extra network, labels, more volumes …) belong into docker-compose.override.yml next to this file:
+# Docker Compose reads it automatically, and the update script keeps it, while this file is replaced on every update.
 services:
   keeport:
     # The ready-made image of this release. "docker compose up -d" downloads it; "docker compose up -d --build"
     # builds it from this folder instead (needs the full source code). KEEPORT_IMAGE switches to Docker Hub.
-    image: ${KEEPORT_IMAGE:-ghcr.io/madcoda9000/keeport}:${KEEPORT_VERSION:-0.33.0}
+    image: ${KEEPORT_IMAGE:-ghcr.io/madcoda9000/keeport}:${KEEPORT_VERSION:-0.33.1}
     build: .
     container_name: keeport
     restart: unless-stopped

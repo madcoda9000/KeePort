@@ -10,8 +10,10 @@
 #   FORCE=1                    install even if the version is already running
 #   HEALTH_TIMEOUT=300         seconds to wait for the container to become healthy
 #   BUILD=1                    build the image from the source code instead of downloading the ready-made one
+#   IGNORE_COMPOSE_CHANGES=1   update even though docker-compose.yml was edited (the edits are not carried over)
 #
-# What it does: backs up the data, puts the new release next to the old one, keeps your .env and data,
+# What it does: backs up the data, puts the new release next to the old one, keeps your .env, your
+# docker-compose.override.yml (own additions such as an extra network, since 0.33.1) and your data,
 # downloads the ready-made image (since 0.28; it builds the image itself if the download fails or BUILD=1 is set),
 # starts KeePort, and restores the previous version automatically if the update fails.
 # It never deletes anything; cleanup commands are printed at the end.
@@ -92,14 +94,40 @@ else
   info "Data: folder $DATA_PATH"
 fi
 
+TMP="$(mktemp -d "$BASE_DIR/.keeport-update.XXXXXX")"
+trap 'rm -rf "$TMP"' EXIT
+
+# --- Own changes to docker-compose.yml ------------------------------------------
+# The update replaces docker-compose.yml with the one of the new release. Own additions belong into
+# docker-compose.override.yml, which Docker Compose reads automatically and which is carried over.
+OVERRIDES=()
+for name in docker-compose.override.yml docker-compose.override.yaml; do
+  [ -f "$APP_DIR/$name" ] && OVERRIDES+=("$name")
+done
+[ "${#OVERRIDES[@]}" -gt 0 ] && info "Keeping your ${OVERRIDES[*]}"
+if [ "$CURRENT" != "unknown" ] \
+  && curl -fsSL "https://raw.githubusercontent.com/$REPO/v$CURRENT/docker-compose.yml" -o "$TMP/original-compose.yml" 2>/dev/null; then
+  if ! cmp -s "$TMP/original-compose.yml" "$APP_DIR/docker-compose.yml"; then
+    warn "Your docker-compose.yml differs from the one of v$CURRENT. The update replaces it, so these changes are lost:"
+    diff -u "$TMP/original-compose.yml" "$APP_DIR/docker-compose.yml" | sed -n '3,$p' | sed 's/^/     /' >&2 || true
+    warn "Move your additions (e.g. an extra network) into $APP_DIR/docker-compose.override.yml - it is kept on updates."
+    warn "Example and details: DEPLOYMENT.md -> 'Own additions to docker-compose.yml'."
+    if [ "${IGNORE_COMPOSE_CHANGES:-0}" != "1" ]; then
+      [ "${YES:-0}" = "1" ] && die "Stopped because of the changes above. Move them into docker-compose.override.yml, or set IGNORE_COMPOSE_CHANGES=1."
+      read -r -p "Update anyway and drop these changes? [y/N] " answer
+      case "$answer" in y|Y|yes|Yes|j|J|ja|Ja) ;; *) info "Cancelled. Nothing was changed."; exit 0 ;; esac
+    fi
+  fi
+else
+  warn "Could not compare docker-compose.yml with the original of v$CURRENT; own changes in it are replaced by the update."
+fi
+
 if [ "${YES:-0}" != "1" ]; then
   read -r -p "KeePort will be stopped briefly, backed up and updated. Continue? [y/N] " answer
   case "$answer" in y|Y|yes|Yes|j|J|ja|Ja) ;; *) info "Cancelled."; exit 0 ;; esac
 fi
 
 # --- Download the release ----------------------------------------------------
-TMP="$(mktemp -d "$BASE_DIR/.keeport-update.XXXXXX")"
-trap 'rm -rf "$TMP"' EXIT
 
 info "Downloading $TARGET"
 curl -fL --progress-bar "https://github.com/$REPO/archive/refs/tags/$TARGET.tar.gz" -o "$TMP/release.tar.gz" \
@@ -109,8 +137,12 @@ NEW_SRC="$(find "$TMP" -mindepth 1 -maxdepth 1 -type d | head -1)"
 [ -n "$NEW_SRC" ] && [ -f "$NEW_SRC/docker-compose.yml" ] || die "The archive does not contain a KeePort release."
 
 # --- Stop and back up ---------------------------------------------------------
+# Starts the previous container again after a failed backup.
+restart_previous() { compose "$APP_DIR" start || docker start "$CONTAINER" >/dev/null || true; }
+
 info "Stopping KeePort"
-compose "$APP_DIR" stop
+# An older Compose may reject an edited docker-compose.yml; the container is then stopped directly.
+compose "$APP_DIR" stop || docker stop "$CONTAINER" >/dev/null || die "KeePort could not be stopped."
 
 mkdir -p "$BACKUP_DIR"
 BACKUP_FILE="$BACKUP_DIR/keeport-data-v$CURRENT-$STAMP.tgz"
@@ -118,10 +150,10 @@ info "Backing up the data to $BACKUP_FILE"
 if [ "$DATA_KIND" = "volume" ]; then
   docker run --rm -v "$VOLUME":/data:ro -v "$BACKUP_DIR":/backup alpine \
     tar czf "/backup/$(basename "$BACKUP_FILE")" -C /data . \
-    || { compose "$APP_DIR" start; die "Backup failed - KeePort keeps running unchanged."; }
+    || { restart_previous; die "Backup failed - KeePort keeps running unchanged."; }
 else
   tar czf "$BACKUP_FILE" -C "$DATA_PATH" . \
-    || { compose "$APP_DIR" start; die "Backup failed - KeePort keeps running unchanged."; }
+    || { restart_previous; die "Backup failed - KeePort keeps running unchanged."; }
 fi
 
 # --- Swap the folders ---------------------------------------------------------
@@ -130,6 +162,9 @@ info "Moving the previous version to $OLD_DIR"
 mv "$APP_DIR" "$OLD_DIR"
 mv "$NEW_SRC" "$APP_DIR"
 cp -p "$OLD_DIR/.env" "$APP_DIR/.env"
+for name in "${OVERRIDES[@]}"; do
+  cp -p "$OLD_DIR/$name" "$APP_DIR/$name"
+done
 PINNED="$(sed -nE 's/^[[:space:]]*KEEPORT_VERSION=(.*)$/\1/p' "$APP_DIR/.env" | tail -1 | tr -d "\"' \r")"
 if [ -n "$PINNED" ] && [ "v${PINNED#v}" != "$TARGET" ]; then
   warn "KEEPORT_VERSION=$PINNED in .env keeps the image at that version. Remove the line to run $TARGET."
@@ -153,9 +188,14 @@ rollback() {
   mv "$OLD_DIR" "$APP_DIR"
   # The previous image is still on this machine, so nothing needs to be built or downloaded.
   compose "$APP_DIR" up -d || compose "$APP_DIR" up -d --build \
-    || warn "The previous version does not start either - check the logs."
+    || warn "The previous version does not start either - check the logs (an edited docker-compose.yml may need a newer Docker Compose)."
   die "Update to $TARGET failed. v$CURRENT is running again. Data backup: $BACKUP_FILE"
 }
+
+# The new docker-compose.yml together with the override must be valid for this Docker Compose.
+if ! compose "$APP_DIR" config -q; then
+  rollback "docker-compose.yml of $TARGET and your ${OVERRIDES[*]:-settings} do not fit together (see the message above)"
+fi
 
 # --- Download or build, start, check health ------------------------------------
 if [ "${BUILD:-0}" = "1" ]; then

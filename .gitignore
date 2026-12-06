@@ -17,6 +17,8 @@ src/KeePort.Api/wwwroot/
 
 # Local env
 .env
+docker-compose.override.yml
+docker-compose.override.yaml
 .data/
 /data/
 *.user
