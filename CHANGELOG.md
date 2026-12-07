@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.33.4] - 2026-12-07
+
+### Security
+
+- Restore: the log line for a started restore names the restore mode with a fixed text instead of the value from the request. The value was already limited to `full` or `selection`, but CodeQL reported one more log-forging alert after 0.33.3.
+
 ## [0.33.3] - 2026-12-07
 
 ### Security
@@ -828,6 +834,7 @@ First beta release.
 - Login and setup share a configurable per-IP rate limit; session checks and sign-out are exempt. WebDAV has a separate configurable limit applied before authentication.
 - Admin accounts can only sign in to the Admin console; Vault and WebDAV require a separate user account. Admin sessions are scoped to the Admin API, so existing admins need to sign in again after updating.
 
+[0.33.4]: https://github.com/madcoda9000/KeePort/compare/v0.33.3...v0.33.4
 [0.33.3]: https://github.com/madcoda9000/KeePort/compare/v0.33.2...v0.33.3
 [0.33.2]: https://github.com/madcoda9000/KeePort/compare/v0.33.1...v0.33.2
 [0.33.1]: https://github.com/madcoda9000/KeePort/compare/v0.33.0...v0.33.1

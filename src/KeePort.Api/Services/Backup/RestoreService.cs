@@ -185,7 +185,7 @@ public sealed class RestoreService(
         await File.WriteAllTextAsync(Path.Combine(WorkDir, RestoreApplier.PendingMarker), token, cancellationToken);
         audit.Record(null, AuditActions.RestoreStarted, actor: actor, targetType: "backup", targetName: meta.FileName,
             details: mode == "full" ? "Complete restore" : "Partial restore");
-        logger.LogWarning("Restore of {File} ({Mode}) started by {User}: KeePort restarts now to apply it.", LogText.Clean(meta.FileName), mode, actor.Username);
+        logger.LogWarning("Restore of {File} ({Mode}) started by {User}: KeePort restarts now to apply it.", LogText.Clean(meta.FileName), mode == "full" ? "full" : "selection", actor.Username);
 
         backups.Restarting = true;
         Environment.ExitCode = RestoreApplier.RestartExitCode;
