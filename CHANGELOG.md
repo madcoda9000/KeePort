@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.33.3] - 2026-12-07
+
+### Security
+
+- Backups and restore: backup names from requests are written to the container log with line breaks and control characters escaped, so a crafted name cannot add fake log lines. The folder of a prepared restore is now looked up among the existing folders instead of being built from the token in the request. Neither was exploitable (names had to match an existing backup, tokens had to be 32 hex digits), but CodeQL could not see those checks and reported 12 alerts.
+
 ## [0.33.2] - 2026-12-06
 
 ### Fixed
@@ -822,6 +828,7 @@ First beta release.
 - Login and setup share a configurable per-IP rate limit; session checks and sign-out are exempt. WebDAV has a separate configurable limit applied before authentication.
 - Admin accounts can only sign in to the Admin console; Vault and WebDAV require a separate user account. Admin sessions are scoped to the Admin API, so existing admins need to sign in again after updating.
 
+[0.33.3]: https://github.com/madcoda9000/KeePort/compare/v0.33.2...v0.33.3
 [0.33.2]: https://github.com/madcoda9000/KeePort/compare/v0.33.1...v0.33.2
 [0.33.1]: https://github.com/madcoda9000/KeePort/compare/v0.33.0...v0.33.1
 [0.33.0]: https://github.com/madcoda9000/KeePort/compare/v0.32.4...v0.33.0

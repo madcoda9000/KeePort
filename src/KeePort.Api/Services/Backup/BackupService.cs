@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using KeePort.Api.Data;
+using KeePort.Api.Security;
 
 namespace KeePort.Api.Services.Backup;
 
@@ -430,7 +431,7 @@ public sealed partial class BackupService
             _db.FinishBackupRun(runId, DateTimeOffset.UtcNow, true, name, new FileInfo(path).Length, null);
             _audit.Record(null, AuditActions.BackupVerified, actor: actor, actorName: actor is null ? "System" : null, targetType: "backup", targetName: name,
                 details: Describe(trigger));
-            _logger.LogInformation("Backup {File} checked: complete and readable.", name);
+            _logger.LogInformation("Backup {File} checked: complete and readable.", LogText.Clean(name));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -438,7 +439,7 @@ public sealed partial class BackupService
             _db.FinishBackupRun(runId, DateTimeOffset.UtcNow, false, name, null, reason);
             _audit.Record(null, AuditActions.BackupVerified, success: false, actor: actor, actorName: actor is null ? "System" : null, targetType: "backup",
                 targetName: name, details: $"{Describe(trigger)}: {reason}");
-            _logger.LogError("Backup check of {File} failed: {Reason}", name, reason);
+            _logger.LogError("Backup check of {File} failed: {Reason}", LogText.Clean(name), LogText.Clean(reason));
             if (ex is not BackupException { Code: "other_passphrase" or "no_passphrase" })
             {
                 NotifyAdmins(EmailTemplates.Kinds.BackupFailed, new Dictionary<string, string>
@@ -464,7 +465,7 @@ public sealed partial class BackupService
         }
         File.Delete(path);
         _audit.Record(null, AuditActions.BackupDeleted, actor: actor, targetType: "backup", targetName: name);
-        _logger.LogInformation("Backup {File} deleted by {User}.", name, actor.Username);
+        _logger.LogInformation("Backup {File} deleted by {User}.", LogText.Clean(name), actor.Username);
         return true;
     }
 

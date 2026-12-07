@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using KeePort.Api.Data;
+using KeePort.Api.Security;
 
 namespace KeePort.Api.Services.Backup;
 
@@ -110,13 +111,13 @@ public sealed class RestoreService(
             var preview = BuildPreview(token, tokenDir, actor);
             audit.Record(null, AuditActions.RestorePreviewed, actor: actor, targetType: "backup", targetName: fileName,
                 details: $"Backup of {header.CreatedAt:yyyy-MM-dd HH:mm} UTC, KeePort {header.KeePortVersion}");
-            logger.LogInformation("Restore of {File} prepared by {User}.", fileName, actor.Username);
+            logger.LogInformation("Restore of {File} prepared by {User}.", LogText.Clean(fileName), actor.Username);
             return preview;
         }
         catch (Exception ex) when (ex is BackupCorruptException or IOException or UnauthorizedAccessException or InvalidOperationException or Microsoft.Data.Sqlite.SqliteException)
         {
             TryDelete(tokenDir);
-            logger.LogWarning(ex, "Restore of {File} could not be prepared.", fileName);
+            logger.LogWarning(ex, "Restore of {File} could not be prepared.", LogText.Clean(fileName));
             throw new RestoreException("damaged", ex is BackupCorruptException ? ex.Message : $"The backup could not be unpacked: {ex.Message}");
         }
         catch
@@ -184,7 +185,7 @@ public sealed class RestoreService(
         await File.WriteAllTextAsync(Path.Combine(WorkDir, RestoreApplier.PendingMarker), token, cancellationToken);
         audit.Record(null, AuditActions.RestoreStarted, actor: actor, targetType: "backup", targetName: meta.FileName,
             details: mode == "full" ? "Complete restore" : "Partial restore");
-        logger.LogWarning("Restore of {File} ({Mode}) started by {User}: KeePort restarts now to apply it.", meta.FileName, mode, actor.Username);
+        logger.LogWarning("Restore of {File} ({Mode}) started by {User}: KeePort restarts now to apply it.", LogText.Clean(meta.FileName), mode, actor.Username);
 
         backups.Restarting = true;
         Environment.ExitCode = RestoreApplier.RestartExitCode;
@@ -202,9 +203,9 @@ public sealed class RestoreService(
     /// <param name="actor">The signed-in administrator.</param>
     public void Discard(string token, UserRecord actor)
     {
-        if (IsToken(token))
+        if (FindPreparedDir(token) is { } tokenDir)
         {
-            TryDelete(Path.Combine(WorkDir, token));
+            TryDelete(tokenDir);
         }
     }
 
@@ -265,8 +266,8 @@ public sealed class RestoreService(
     /// <param name="actor">The signed-in administrator.</param>
     private string PreparedDir(string token, UserRecord actor)
     {
-        var tokenDir = Path.Combine(WorkDir, token);
-        if (!IsToken(token) || !File.Exists(Path.Combine(tokenDir, "meta.json")))
+        var tokenDir = FindPreparedDir(token);
+        if (tokenDir is null || !File.Exists(Path.Combine(tokenDir, "meta.json")))
         {
             throw new RestoreException("expired", "The prepared backup is gone. Choose the backup again.");
         }
@@ -276,6 +277,21 @@ public sealed class RestoreService(
             throw new RestoreException("expired", "The prepared backup is gone. Choose the backup again.");
         }
         return tokenDir;
+    }
+
+    /// <summary>
+    /// Finds the folder of a prepared restore. The path comes from the folders that exist in the work folder, never from
+    /// the token itself, so a token cannot point anywhere else.
+    /// </summary>
+    /// <param name="token">The token from the request.</param>
+    /// <returns>The folder, or null when the token is malformed or nothing was prepared under it.</returns>
+    private string? FindPreparedDir(string token)
+    {
+        if (!IsToken(token) || !Directory.Exists(WorkDir))
+        {
+            return null;
+        }
+        return Directory.EnumerateDirectories(WorkDir).FirstOrDefault(/* The folder named like the token. */ dir => string.Equals(Path.GetFileName(dir), token, StringComparison.Ordinal));
     }
 
     /// <summary>Whether a text is a token this service creates (32 hex digits).</summary>
