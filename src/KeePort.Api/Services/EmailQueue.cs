@@ -143,12 +143,13 @@ public sealed class EmailWorker(EmailQueue queue, KeePortDb db, EmailSettingsSer
             {
                 await SmtpMailer.SendAsync(current, password, email.Recipient, email.Subject, email.TextBody, email.HtmlBody, cancellationToken);
                 db.MarkEmailSent(email.Id);
+                logger.LogInformation("Sent a {Kind} e-mail.", email.Kind);
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
                 var next = email.Attempts < RetryDelays.Length ? DateTimeOffset.UtcNow + RetryDelays[email.Attempts] : (DateTimeOffset?)null;
                 db.MarkEmailFailed(email.Id, SmtpMailer.Describe(ex), next);
-                logger.LogWarning("Could not send the {Kind} e-mail (attempt {Attempt}): {Error}", email.Kind, email.Attempts + 1, SmtpMailer.Describe(ex));
+                logger.LogWarning("Could not send a {Kind} e-mail (attempt {Attempt}): {Error}", email.Kind, email.Attempts + 1, AuditLog.ForLog(SmtpMailer.Describe(ex)));
             }
         }
     }

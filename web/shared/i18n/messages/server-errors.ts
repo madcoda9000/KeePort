@@ -405,10 +405,28 @@ const serverErrors = defineMessages({
 
 export default serverErrors;
 
+/** Server messages with a value in them, recognised by their pattern. */
+const patternMessages = defineMessages({
+  en: {
+    serverError: 'Something went wrong on the server. Error ID {id} is in the container log.'
+  },
+  de: {
+    serverError: 'Auf dem Server ist ein Fehler aufgetreten. Die Fehler-ID {id} steht im Container-Log.'
+  },
+  fr: {
+    serverError: 'Une erreur s’est produite sur le serveur. L’identifiant d’erreur {id} figure dans le journal du conteneur.'
+  }
+});
+
+/** The server's answer to an error it did not handle, with the ID it wrote to the container log. */
+const SERVER_ERROR = /^Something went wrong on the server\. Error ID ([0-9a-f]{8}) is in the container log\.$/;
+
 /**
  * Translates an error message from the server into the current language; unknown messages stay as they are.
  * @param message - The English message from the server's error response.
  */
 export function translateServerMessage(message: string): string {
+  const serverError = SERVER_ERROR.exec(message);
+  if (serverError) return translate(patternMessages, 'serverError', { id: serverError[1] });
   return message in serverErrors.en ? translate(serverErrors, message as keyof typeof serverErrors.en) : message;
 }

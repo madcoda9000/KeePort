@@ -4,7 +4,7 @@ services:
   keeport:
     # The ready-made image of this release. "docker compose up -d" downloads it; "docker compose up -d --build"
     # builds it from this folder instead (needs the full source code). KEEPORT_IMAGE switches to Docker Hub.
-    image: ${KEEPORT_IMAGE:-ghcr.io/madcoda9000/keeport}:${KEEPORT_VERSION:-0.33.2}
+    image: ${KEEPORT_IMAGE:-ghcr.io/madcoda9000/keeport}:${KEEPORT_VERSION:-0.34.0}
     build: .
     container_name: keeport
     restart: unless-stopped
@@ -31,6 +31,8 @@ services:
       KeePort__BackupDir: /backups
       KeePort__BackupPassphrase: ${KEEPORT_BACKUP_PASSPHRASE:-}
       KeePort__BackupPassphraseFile: ${KEEPORT_BACKUP_PASSPHRASE_FILE:-}
+      # How much KeePort writes to the container log: debug, info (default), warning or error.
+      KeePort__LogLevel: ${KEEPORT_LOG_LEVEL:-info}
     ports:
       - "${KEEPORT_HTTP_HOST_PORT:-8080}:8080"
       - "${KEEPORT_ADMIN_BIND:-0.0.0.0}:${KEEPORT_ADMIN_HOST_PORT:-8081}:8081"

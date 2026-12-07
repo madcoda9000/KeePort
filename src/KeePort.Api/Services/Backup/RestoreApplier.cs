@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using KeePort.Api.Data;
+using KeePort.Api.Security;
 using Microsoft.Data.Sqlite;
 
 namespace KeePort.Api.Services.Backup;
@@ -102,16 +103,16 @@ public static class RestoreApplier
         {
             plan = JsonSerializer.Deserialize<RestorePlan>(File.ReadAllText(Path.Combine(tokenDir, "plan.json")), Json)
                 ?? throw new InvalidOperationException("The restore plan is empty.");
-            log.WriteLine($"KeePort restore: applying {plan.Mode} restore of {plan.FileName} (made {plan.BackupCreatedAt:yyyy-MM-dd HH:mm} UTC), started by {plan.ActorName}.");
+            Write(log, LogLevel.Warning, $"Applying the {plan.Mode} restore of {LogText.Clean(plan.FileName)} (made {plan.BackupCreatedAt:yyyy-MM-dd HH:mm} UTC), started by {LogText.Clean(plan.ActorName)}.");
             var summary = plan.Mode == "full"
                 ? ApplyFull(configuration, dataDir, Path.Combine(tokenDir, "data"), plan)
                 : ApplySelection(configuration, dataDir, Path.Combine(tokenDir, "data"), plan);
             WriteResult(work, new RestoreResult(plan, true, null, summary, DateTimeOffset.UtcNow));
-            log.WriteLine($"KeePort restore: done. {summary}");
+            Write(log, LogLevel.Warning, $"Restore done. {summary}");
         }
         catch (Exception ex)
         {
-            log.WriteLine($"KeePort restore: FAILED, the previous state was kept. {ex.Message}");
+            Write(log, LogLevel.Error, $"Restore FAILED, the previous state was kept. {ex.Message}");
             if (plan is not null)
             {
                 WriteResult(work, new RestoreResult(plan, false, ex.Message, string.Empty, DateTimeOffset.UtcNow));
@@ -900,4 +901,13 @@ public static class RestoreApplier
     /// <summary>Deletes a folder, ignoring errors.</summary>
     /// <param name="path">The folder.</param>
     private static void TryDeleteDirectory(string path) => TryDeletePath(path);
+
+    /// <summary>
+    /// Writes a restore message in the line format of the container log; the restore runs before logging is set up.
+    /// </summary>
+    /// <param name="log">The console.</param>
+    /// <param name="level">The level.</param>
+    /// <param name="message">The message.</param>
+    private static void Write(TextWriter log, LogLevel level, string message)
+        => log.Write(KeePort.Api.Logging.KeePortConsoleFormatter.Format(DateTimeOffset.Now, level, "KeePort.Log.Restore", message, null));
 }

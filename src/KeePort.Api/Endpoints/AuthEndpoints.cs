@@ -1,4 +1,5 @@
 using KeePort.Api.Data;
+using KeePort.Api.Logging;
 using KeePort.Api.Security;
 using KeePort.Api.Services;
 using Microsoft.AspNetCore.Builder;
@@ -40,8 +41,9 @@ public static class AuthEndpoints
         // <param name="sessions">The service for managing sessions, cookies, and CSRF tokens.</param>
         // <param name="configuration">The configuration used to select the session cookie security options.</param>
         // <param name="context">The current HTTP request and response context.</param>
-        // <param name="audit">The audit log that records the completed setup.</param>
-        admin.MapPost("/setup", (SetupRequest request, KeePortDb db, PasswordHasher hasher, SessionService sessions, IConfiguration configuration, HttpContext context, AuditLog audit) =>
+        // <param name="audit">The audit log that records the completed setup and wrong tokens.</param>
+        // <param name="loggers">Creates the setup logger for the container log.</param>
+        admin.MapPost("/setup", (SetupRequest request, KeePortDb db, PasswordHasher hasher, SessionService sessions, IConfiguration configuration, HttpContext context, AuditLog audit, ILoggerFactory loggers) =>
         {
             if (db.HasAdmin())
             {
@@ -51,6 +53,7 @@ public static class AuthEndpoints
             var expectedToken = db.GetSetupToken();
             if (string.IsNullOrEmpty(expectedToken) || !FixedTimeEquals(expectedToken, request.SetupToken))
             {
+                audit.Record(context, AuditActions.SetupFailed, success: false, actorName: request.Username, targetType: "session", targetName: "Admin console", details: "Wrong setup token");
                 return Results.Json(new ErrorResponse("invalid_setup_token", "Setup token is invalid."), statusCode: StatusCodes.Status403Forbidden);
             }
 
@@ -88,6 +91,7 @@ public static class AuthEndpoints
             db.CreateUser(user);
             db.ClearSetupToken();
             audit.Record(context, AuditActions.SetupCompleted, actor: user, targetType: "user", targetId: user.Id, targetName: user.Username);
+            loggers.CreateLogger(LogAreas.Setup).LogWarning("First administrator {Username} created; the setup token is no longer valid.", LogText.Clean(user.Username));
 
             var (_, token, csrfToken) = sessions.CreateSession(user, context);
             sessions.SetSessionCookie(context, token, UserRole.Admin, ConfigFlags.CookieSecure(configuration) || context.Request.IsHttps);

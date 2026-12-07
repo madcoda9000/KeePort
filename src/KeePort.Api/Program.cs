@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Threading.RateLimiting;
 using KeePort.Api.Data;
 using KeePort.Api.Endpoints;
+using KeePort.Api.Logging;
 using KeePort.Api.Security;
 using KeePort.Api.Services;
 using KeePort.Api.Services.Backup;
@@ -13,6 +14,15 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.FileProviders;
 
 var builder = WebApplication.CreateBuilder(args);
+try
+{
+    LogSetup.Configure(builder);
+}
+catch (InvalidOperationException ex)
+{
+    Console.Error.WriteLine($"KeePort cannot start: {ex.Message}");
+    throw;
+}
 
 // Sets Kestrel's maximum request body size for uploads.
 // <param name="options">The Kestrel server options for request size limits.</param>
@@ -77,6 +87,7 @@ builder.Services.AddSingleton<BackupOptions>();
 builder.Services.AddSingleton<BackupService>();
 builder.Services.AddSingleton<RestoreService>();
 builder.Services.AddHostedService<BackupScheduler>();
+builder.Services.AddHostedService<SetupReminderService>();
 
 // Registers the credential and WebDAV limits and their rejection response.
 // <param name="options">The middleware settings for limiter policies and rejection handling.</param>
@@ -223,20 +234,15 @@ catch (Exception ex)
 // Reports a restore applied at this start in the (restored) audit log and by e-mail.
 app.Services.GetRequiredService<RestoreService>().ReportAppliedRestore();
 
-if (!db.HasAdmin() && db.GetSetupToken() is { } setupToken)
-{
-    app.Logger.LogWarning("KeePort first-run setup required. Open the admin UI and enter this one-time setup token: {SetupToken}", setupToken);
-}
-
 var forwardedHeaders = new ForwardedHeadersOptions
 {
     ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
     ForwardLimit = 1
 };
 trustedProxies.ApplyTo(forwardedHeaders);
-app.Logger.LogInformation("Accepting X-Forwarded-For/-Proto from: {TrustedProxies}", trustedProxies.Describe());
 app.UseForwardedHeaders(forwardedHeaders);
 app.UseForwardedHeaderDiagnostics();
+app.UseKeePortErrorLog();
 
 // Sets security headers and chooses a content policy for the API or the frontend.
 // <param name="context">The current HTTP request and response context.</param>
@@ -256,32 +262,6 @@ app.Use(async (context, next) =>
     }
     await next();
 });
-
-switch (dataStorage.Kind)
-{
-    case DataStorageKind.HostFolder:
-        app.Logger.LogInformation("Data directory {DataDir} is the host folder {Source} (on a NAS possibly relative to its storage volume).", dataStorage.DataDir, dataStorage.Source);
-        break;
-    case DataStorageKind.DockerVolume:
-        app.Logger.LogWarning(
-            "Data is stored in the Docker volume {Volume}. NAS backup tools such as Hyper Backup or Hybrid Backup Sync don't include it, and File Station doesn't show it. Set KEEPORT_DATA to a folder to back it up with them (DEPLOYMENT.md, \"Move data from the Docker volume to a folder\").",
-            dataStorage.VolumeName);
-        break;
-    case DataStorageKind.NotMounted:
-        app.Logger.LogWarning("Data directory {DataDir} is not mounted: all data is lost when the container is recreated. Mount a folder or volume to {DataDir} (KEEPORT_DATA).", dataStorage.DataDir, dataStorage.DataDir);
-        break;
-}
-
-if (adminCertificate is not null)
-{
-    app.Logger.LogInformation(
-        "Admin console uses HTTPS on port(s) {AdminPorts} with a {State} self-signed certificate (SHA-256 fingerprint {Fingerprint}, valid until {NotAfter:yyyy-MM-dd}). Open it with https://; your browser asks once to accept the certificate.",
-        string.Join(", ", adminPorts), adminCertificateCreated ? "new" : "stored", AdminTls.Fingerprint(adminCertificate), adminCertificate.NotAfter);
-}
-else if (adminPorts.Length > 0 && !adminHttps)
-{
-    app.Logger.LogWarning("Admin console uses plain HTTP (KEEPORT_ADMIN_HTTPS=false). Creating vaults needs HTTPS or localhost; use a reverse proxy with HTTPS or an SSH tunnel.");
-}
 
 if (adminPorts.Length > 0)
 {
@@ -364,6 +344,17 @@ app.Use(async (context, next) =>
     context.Response.ContentLength = new FileInfo(indexPath).Length;
     await context.Response.SendFileAsync(indexPath, context.RequestAborted);
 });
+
+var startLogger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(LogAreas.Start);
+StartupReport.Write(app.Services, startLogger, adminCertificateCreated, adminHttpsTurnedOff: adminPorts.Length > 0 && !adminHttps);
+// Says when KeePort answers requests, then shows the first-run notice as the last start message.
+app.Lifetime.ApplicationStarted.Register(() =>
+{
+    startLogger.LogInformation("KeePort is ready.");
+    StartupReport.WriteSetupNotice(db, app.Services.GetRequiredService<ServerInfo>(), app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(LogAreas.Setup));
+});
+// Says that KeePort stops, e.g. for an update, a restore or a restart of the container.
+app.Lifetime.ApplicationStopping.Register(() => startLogger.LogInformation("KeePort is stopping."));
 
 app.Run();
 

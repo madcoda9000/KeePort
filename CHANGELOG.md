@@ -5,6 +5,30 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.34.0] - 2026-12-07
+
+### Added
+
+- **A readable container log.** Every message is one line with the time in the server's time zone (`TZ`), the level and a short area, e.g. `2026-12-07 09:14:03 INFO  [Auth] LoginSucceeded: by anna, session Web vault, from 192.168.1.23`.
+- **Start summary** in the container log: version, ports, the admin certificate's fingerprint, where the data is with the number of accounts and vaults, the backup schedule and the last backup, e-mail and trusted proxies, then `KeePort is ready.`
+- **Everything the audit log records also appears in the container log**, one short line each, with account, object and IP address. Failures and changes to access are warnings. E-mail addresses are left out. Failed sign-ins have a fixed form that fail2ban can match (`LoginFailed: … from <IP>`).
+- Container log lines for sent and failed e-mails (kind only), warnings to administrators, removed old vault versions and expired secret links, and a new KeePort version.
+- **Error IDs:** an unexpected server error is written to the container log with a short ID, and the browser shows the same ID, so the cause can be found.
+- `KEEPORT_LOG_LEVEL` (`debug`, `info`, `warning`, `error`; default `info`).
+- First-run setup: wrong setup tokens are recorded as `SetupFailed` in the audit log, without the token typed.
+- A test that checks that the image version in `docker-compose.yml` matches the release.
+
+### Changed
+
+- **First-run setup notice:** the setup token now comes in a clearly visible block at the end of the start messages, with the address of the admin console. It repeats every 10 minutes until the administrator exists, so it is always near the end of the log, and after the setup the log says that the token is no longer valid.
+- The setup page of the admin console says where to find the setup token: the command, and the way in Synology Container Manager and QNAP Container Station.
+- The container log no longer shows ASP.NET Core's notes "No XML encryptor configured", "Overriding HTTP_PORTS", "Press Ctrl+C to shut down" and "Content root path"; the start summary replaces them.
+- The separate start messages about trusted proxies, the data folder, the admin certificate and backups are now part of the start summary.
+
+### Fixed
+
+- `docker-compose.yml` of 0.33.3 and 0.33.4 still named the image of 0.33.2, so an update to those versions kept running 0.33.2. It now names 0.34.0, and the README and the deployment guide refer to 0.34.0 again.
+
 ## [0.33.4] - 2026-12-07
 
 ### Security
@@ -834,6 +858,7 @@ First beta release.
 - Login and setup share a configurable per-IP rate limit; session checks and sign-out are exempt. WebDAV has a separate configurable limit applied before authentication.
 - Admin accounts can only sign in to the Admin console; Vault and WebDAV require a separate user account. Admin sessions are scoped to the Admin API, so existing admins need to sign in again after updating.
 
+[0.34.0]: https://github.com/madcoda9000/KeePort/compare/v0.33.4...v0.34.0
 [0.33.4]: https://github.com/madcoda9000/KeePort/compare/v0.33.3...v0.33.4
 [0.33.3]: https://github.com/madcoda9000/KeePort/compare/v0.33.2...v0.33.3
 [0.33.2]: https://github.com/madcoda9000/KeePort/compare/v0.33.1...v0.33.2

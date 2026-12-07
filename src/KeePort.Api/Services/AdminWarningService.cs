@@ -143,6 +143,7 @@ public sealed class AdminWarningService(
             queue.Enqueue(kind, admin.Email!, admin.Language, values);
         }
         db.SetState(stateKey, now.ToString("O"));
+        logger.LogWarning("Warning {Kind} queued for {Count} administrators.", kind, recipients.Count);
     }
 
     /// <summary>

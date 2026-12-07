@@ -148,6 +148,7 @@ public sealed class UpdateCheckService(
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private readonly SemaphoreSlim _gate = new(1, 1);
+    private string? _loggedVersion;
     private readonly Lock _manualLock = new();
     private DateTimeOffset _lastManualCheck = DateTimeOffset.MinValue;
 
@@ -248,6 +249,7 @@ public sealed class UpdateCheckService(
                 Store(before with { LastError = ex.Message, LastAttemptAt = now });
                 return false;
             }
+            LogAvailable();
             NotifyAdmins();
             return true;
         }
@@ -321,6 +323,19 @@ public sealed class UpdateCheckService(
             queue.Enqueue(kind, admin.Email!, admin.Language, values);
         }
         db.SetState(NotifiedKey, update.Latest);
+    }
+
+    /// <summary>Writes a newer version to the container log, once per version and start.</summary>
+    private void LogAvailable()
+    {
+        if (Available is not { } update || update.Latest == _loggedVersion)
+        {
+            return;
+        }
+        _loggedVersion = update.Latest;
+        logger.Log(update.Security ? LogLevel.Warning : LogLevel.Information,
+            "KeePort {Version} is available{Security}; this server runs {Current}. {Url}",
+            LogText.Clean(update.Latest), update.Security ? " with security fixes" : string.Empty, Current?.ToString() ?? server.Version, LogText.Clean(update.ReleaseUrl));
     }
 
     /// <summary>Saves the state as JSON in app_state.</summary>

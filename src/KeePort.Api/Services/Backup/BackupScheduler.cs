@@ -73,7 +73,6 @@ public sealed class BackupScheduler(BackupService backups, KeePortDb db, ILogger
     /// <param name="stoppingToken">Signals that the app is stopping.</param>
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        LogStartState();
         try
         {
             using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1));
@@ -96,28 +95,6 @@ public sealed class BackupScheduler(BackupService backups, KeePortDb db, ILogger
         catch (OperationCanceledException)
         {
             // The app is stopping.
-        }
-    }
-
-    /// <summary>Writes the backup setup to the container log once at start.</summary>
-    private void LogStartState()
-    {
-        var options = backups.Options;
-        var settings = db.GetBackupSettings();
-        switch (options.PassphraseState)
-        {
-            case BackupPassphraseState.Ok:
-                logger.LogInformation("Backups: daily at {Time} ({TimeZone}) to {Folder}, kept {Days} days.", settings.Time, TimeZoneInfo.Local.Id, options.Directory, settings.RetentionDays);
-                break;
-            case BackupPassphraseState.TooShort:
-                logger.LogWarning("Backups are off: KEEPORT_BACKUP_PASSPHRASE is shorter than {Length} characters.", BackupOptions.MinPassphraseLength);
-                break;
-            case BackupPassphraseState.FileUnreadable:
-                logger.LogWarning("Backups are off: the file in KEEPORT_BACKUP_PASSPHRASE_FILE cannot be read.");
-                break;
-            default:
-                logger.LogWarning("Backups are off: set KEEPORT_BACKUP_PASSPHRASE (at least {Length} characters) and KEEPORT_BACKUP_PATH in .env.", BackupOptions.MinPassphraseLength);
-                break;
         }
     }
 

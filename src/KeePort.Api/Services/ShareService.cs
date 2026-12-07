@@ -242,7 +242,10 @@ public sealed class ShareCleanupService(KeePortDb db, ILogger<ShareCleanupServic
         {
             try
             {
-                db.CleanUpShares(DateTimeOffset.UtcNow, ShareService.KeepEndedDays);
+                if (db.CleanUpShares(DateTimeOffset.UtcNow, ShareService.KeepEndedDays) is var removed and > 0)
+                {
+                    logger.LogInformation("Removed {Count} expired or ended secret links.", removed);
+                }
             }
             catch (Exception ex) when (ex is Microsoft.Data.Sqlite.SqliteException or IOException)
             {

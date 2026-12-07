@@ -1383,6 +1383,15 @@ export default function App() {
                 <Field>
                   <FieldLabel htmlFor="setupToken">{ta('setupToken')}</FieldLabel>
                   <Input id="setupToken" name="setupToken" autoComplete="off" required />
+                  <FieldDescription className="space-y-1.5">
+                    <span className="block font-medium text-foreground">{ta('setupWhereTitle')}</span>
+                    <span className="block">{ta('setupWhereCommand')}</span>
+                    <code className="block select-all overflow-x-auto rounded-md bg-muted px-2 py-1 font-mono text-xs text-foreground">
+                      docker compose logs keeport | grep -i &quot;setup token&quot;
+                    </code>
+                    <span className="block">{ta('setupWhereNas')}</span>
+                    <span className="block">{ta('setupWhereRepeat')}</span>
+                  </FieldDescription>
                 </Field>
               )}
               <Field>

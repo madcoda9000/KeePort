@@ -21,7 +21,7 @@
 All paths use the same `docker-compose.yml` and end with the same [first steps in the admin console](#-first-steps-in-the-admin-console). It starts the ready-made image of the release (`amd64` and `arm64`) from GitHub, so nothing has to be built on the NAS. See [the image](#-the-image) for Docker Hub, verifying the image and building it yourself.
 
 > [!IMPORTANT]
-> Always install a **release** (for example `v0.33.2`), not the development branch. The latest version is listed on the [Releases page](https://github.com/madcoda9000/KeePort/releases). The examples below use `v0.33.2`.
+> Always install a **release** (for example `v0.34.0`), not the development branch. The latest version is listed on the [Releases page](https://github.com/madcoda9000/KeePort/releases). The examples below use `v0.34.0`.
 
 ## 🧩 How the pieces fit together
 
@@ -124,8 +124,8 @@ ssh your-user@192.168.1.20
 cd /volume1/docker
 
 # Download and unpack the release
-curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.33.2.tar.gz | tar xz
-mv KeePort-0.33.2 keeport
+curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.34.0.tar.gz | tar xz
+mv KeePort-0.34.0 keeport
 
 # Data folder outside the app folder, writable by the container user (UID 1000)
 sudo mkdir -p /volume1/docker/keeport-data
@@ -172,7 +172,7 @@ sudo docker compose logs keeport | grep -i "setup token"
 2. In `keeport`, copy `.env.example` to `.env`. Leave `KEEPORT_DATA` at its default — the GUI cannot set the folder owner to UID 1000, so the data stays in a Docker volume.
 3. **File Station** → upload the `keeport` folder into the shared folder `docker`.
 4. **Container Manager → Project → Create**: project name `keeport`, path `/docker/keeport`, choose the existing `docker-compose.yml`, then **Next → Done**. Container Manager downloads the image and starts the container.
-5. **Container Manager → Container → keeport → Log**: look for the line with `setup token`.
+5. **Container Manager → Container → keeport → Log**: search for `setup token`. The notice with the token repeats every 10 minutes until the administrator exists.
 
 With Docker volumes, the data and the backups are not in a shared folder; download backups now and then from **Admin → Settings → Backups**, or move both into folders later ([how](#move-data-from-the-docker-volume-to-a-folder)).
 </details>
@@ -228,8 +228,8 @@ KeePort backs itself up every day (at 21:00 by default) into `KEEPORT_BACKUP_PAT
 ssh admin@192.168.1.30
 cd /share/Container
 
-curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.33.2.tar.gz | tar xz
-mv KeePort-0.33.2 keeport
+curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.34.0.tar.gz | tar xz
+mv KeePort-0.34.0 keeport
 
 mkdir -p /share/Container/keeport-data
 chown -R 1000:1000 /share/Container/keeport-data
@@ -298,8 +298,8 @@ For a home server or VPS with Docker Engine and the Compose v2 plugin.
 
 ```bash
 mkdir keeport && cd keeport
-curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.33.2/docker-compose.yml
-curl -fsSL https://raw.githubusercontent.com/madcoda9000/KeePort/v0.33.2/.env.example -o .env
+curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.34.0/docker-compose.yml
+curl -fsSL https://raw.githubusercontent.com/madcoda9000/KeePort/v0.34.0/.env.example -o .env
 docker compose up -d
 docker compose logs keeport | grep -i "setup token"
 ```
@@ -401,7 +401,7 @@ docker compose up -d   # with sudo on Synology
 Check the container log: it shows the resolved address,
 
 ```text
-Accepting X-Forwarded-For/-Proto from: loopback, 172.22.0.1 (gateway)
+2026-12-07 09:13:58 INFO  [Start] Trusted proxies: loopback, 172.22.0.1 (gateway)
 ```
 
 and after a sync, **Admin → Logs → WebDAV logs** shows each device's own address instead of `172.x.0.1`.
@@ -449,7 +449,17 @@ Several entries are separated by commas and can be combined with `gateway`; netw
 
 ## 👣 First steps in the admin console
 
-1. **Create the administrator** with the setup token from the log. The token works only once.
+1. **Create the administrator** with the setup token from the log. As long as no administrator exists, the log ends with this notice; it repeats every 10 minutes, so you never need to scroll far or restart the container:
+
+   ```text
+   2026-12-07 09:13:58 WARN  [Setup] ============================================================
+   2026-12-07 09:13:58 WARN  [Setup] KeePort first-run setup: no administrator exists yet.
+   2026-12-07 09:13:58 WARN  [Setup] 1. Open https://<this server>:8081/admin
+   2026-12-07 09:13:58 WARN  [Setup] 2. Enter the one-time setup token: Xy3…
+   2026-12-07 09:13:58 WARN  [Setup] 3. Create the administrator account.
+   ```
+
+   The setup page of the admin console also says where to find it. The token stays valid until the administrator exists, also across restarts, and then works no more. Wrong tokens appear in the log and the audit log as `SetupFailed`.
 2. **Users → Create a user** for every person. Admin accounts can only use the admin console; the web vault and WebDAV need a regular user.
 3. **Vault files** → create a new vault in the browser or upload an existing `.kdbx`.
 4. **Permissions** on each vault → `Read only` or `Read and write` per user.
@@ -604,7 +614,7 @@ Since 0.29, KeePort tells administrators about a new version itself: after signi
 ```bash
 cd /volume1/docker                         # QNAP: cd /share/Container
 sudo bash keeport/scripts/keeport-update.sh          # latest release
-sudo bash keeport/scripts/keeport-update.sh v0.33.2   # or a specific one
+sudo bash keeport/scripts/keeport-update.sh v0.34.0   # or a specific one
 ```
 
 On QNAP, prefix the command with `BASE_DIR=/share/Container`. The script:
@@ -648,8 +658,8 @@ Before it stops KeePort, the update script compares your `docker-compose.yml` wi
 ```bash
 cd /volume1/docker                # QNAP: cd /share/Container
 mv keeport keeport-old
-curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.33.2.tar.gz | tar xz
-mv KeePort-0.33.2 keeport
+curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.34.0.tar.gz | tar xz
+mv KeePort-0.34.0 keeport
 cp keeport-old/.env keeport/
 cp keeport-old/docker-compose.override.yml keeport/ 2>/dev/null || true   # if you have one
 cd keeport
@@ -663,11 +673,11 @@ Delete `keeport-old` once everything works. If you installed via Container Manag
 
 ```bash
 cd keeport
-curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.33.2/docker-compose.yml   # .env stays
+curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.34.0/docker-compose.yml   # .env stays
 docker compose up -d
 ```
 
-If you cloned the repository and build yourself: `git fetch --tags && git checkout v0.33.2 && docker compose up -d --build`.
+If you cloned the repository and build yourself: `git fetch --tags && git checkout v0.34.0 && docker compose up -d --build`.
 
 ## 📦 The image
 
@@ -678,12 +688,12 @@ Each release is published as a ready-made image for `linux/amd64` and `linux/arm
 | GitHub (default) | `ghcr.io/madcoda9000/keeport` | no download limits |
 | Docker Hub | `docker.io/madcoda9000/keeport` | also found by the Synology Container Manager registry search |
 
-Tags: the exact version (`0.33.2`), the newest patch of a minor version (`0.32`) and `latest`. `docker-compose.yml` names the exact version of its release, so an update never happens by accident. To use Docker Hub, set `KEEPORT_IMAGE=docker.io/madcoda9000/keeport` in `.env`.
+Tags: the exact version (`0.34.0`), the newest patch of a minor version (`0.32`) and `latest`. `docker-compose.yml` names the exact version of its release, so an update never happens by accident. To use Docker Hub, set `KEEPORT_IMAGE=docker.io/madcoda9000/keeport` in `.env`.
 
 **Verify an image.** GitHub keeps a signed record of the commit and workflow each image was built from. With the [GitHub CLI](https://cli.github.com/):
 
 ```bash
-gh attestation verify oci://ghcr.io/madcoda9000/keeport:0.33.2 -R madcoda9000/KeePort
+gh attestation verify oci://ghcr.io/madcoda9000/keeport:0.34.0 -R madcoda9000/KeePort
 ```
 
 The digest is the same on both registries, so the check also covers the Docker Hub image.
@@ -822,7 +832,8 @@ Use an absolute path for `KEEPORT_DATA`. A relative path such as `./keeport-data
 | `KEEPORT_BACKUP_PATH` | `keeport-backups` | Folder (or Docker volume) for the encrypted backups, mounted at `/backups`; must belong to UID 1000. Best on another disk or share, and not inside the KeePort folder or the `keeport-backups` folder of the update script. See [Backup & restore](#-backup--restore). |
 | `KEEPORT_BACKUP_PASSPHRASE` | *(empty: no backups)* | Encrypts the backups, at least 16 characters. Keep it outside KeePort as well; without it no backup can be restored. |
 | `KEEPORT_BACKUP_PASSPHRASE_FILE` | *(empty)* | Instead of the passphrase: a file inside the container that holds it, e.g. a Docker secret (`/run/secrets/keeport_backup`). |
-| `TZ` | `UTC` | The server's time zone, e.g. `Europe/Berlin`; the daily backup runs at its time in this zone, also across the change to summer time. |
+| `TZ` | `UTC` | The server's time zone, e.g. `Europe/Berlin`; the daily backup runs at its time in this zone, also across the change to summer time. The times in the container log use it as well. |
+| `KEEPORT_LOG_LEVEL` | `info` | How much KeePort writes to the container log: `debug`, `info`, `warning` or `error`. See [Reading the log](#-reading-the-log). |
 | `KEEPORT_ADMIN_BIND` | `0.0.0.0` | Host address for the admin port — every network of the host by default; `127.0.0.1` or a VPN IP on servers with a public IP. See [who can reach the admin console](#who-can-reach-the-admin-console). |
 | `KEEPORT_ADMIN_HTTPS` | `true` | Serve the admin console over HTTPS with a self-signed certificate. `false` if a reverse proxy does TLS. |
 | `KEEPORT_ADMIN_TLS_HOSTS` | *(empty)* | Extra names/IPs for the admin certificate, comma-separated, e.g. `192.168.1.20, nas.local`. |
@@ -841,6 +852,39 @@ Sign-in and first-run setup share a limit of **10 requests per minute per IP**; 
 
 Limits apply per client address. Behind a reverse proxy, [trust the proxy](#-trust-your-reverse-proxy) — otherwise all devices share one quota.
 
+## 📜 Reading the log
+
+*Since 0.34* KeePort writes one line per event, with the time in the server's time zone (`TZ`), the level and the area:
+
+```text
+2026-12-07 09:13:58 INFO  [Start] KeePort 0.34.0 starting (time zone Europe/Berlin)
+2026-12-07 09:13:58 INFO  [Start] Web vault and WebDAV: http on port 8080
+2026-12-07 09:13:58 INFO  [Start] Admin console: https on port 8081 with a stored self-signed certificate (SHA-256 fingerprint AB:CD:…, valid until 2031-12-06). …
+2026-12-07 09:13:58 INFO  [Start] Data: /data is the host folder /volume1/docker/keeport-data, 12 accounts, 9 vaults
+2026-12-07 09:13:58 INFO  [Start] Backups: daily at 21:00 to /backups, kept 90 days, last successful backup 2026-12-06 21:00
+2026-12-07 09:13:58 INFO  [Start] E-mail: smtp.example.com:587 starttls
+2026-12-07 09:13:58 INFO  [Start] Trusted proxies: loopback, 172.22.0.1 (gateway)
+2026-12-07 09:13:58 INFO  [Start] KeePort is ready.
+2026-12-07 09:14:03 INFO  [Auth] LoginSucceeded: by anna, session Web vault, from 192.168.1.23
+2026-12-07 09:15:41 WARN  [Auth] LoginFailed: by bob, session Admin console, Wrong password, from 192.168.1.50
+2026-12-07 09:16:10 INFO  [WebDAV] WebDAV PUT /webdav/family.kdbx -> 201 (credential: anna/phone, …)
+2026-12-07 09:16:10 INFO  [Vault] VaultSaved: by anna, vault family.kdbx, WebDAV · revision 42, from 192.168.1.23
+```
+
+Show it with `docker compose logs -f keeport` (with `sudo` on Synology), in **Container Manager → Container → keeport → Log** or in **Container Station → keeport → Logs**.
+
+- **Start:** a summary of the version, ports, admin certificate, data, backups, e-mail and trusted proxies, then `KeePort is ready.` Before the first administrator exists, the [setup notice](#-first-steps-in-the-admin-console) with the token follows and repeats every 10 minutes.
+- **Events:** everything the audit log (**Admin → Logs → Audit log**) records — sign-ins, changes by administrators, vault saves, secret links, backups and restores — as a short line with the account, the object and the IP address. Failures and changes to access (deleted users, changed roles, reset two-factor sign-in, restores) are `WARN`. The audit log in the admin console keeps the details and can be searched.
+- **Background:** sent and failed e-mails (kind only, never the address), warnings to administrators, removed old versions and expired links, a new KeePort version.
+- **WebDAV:** every request of a KeePass app, as before.
+- **Errors:** an unexpected error is written with an ID such as `Error ID 1a2b3c4d`; the browser shows the same ID.
+
+**Never in the log:** passwords, app passwords, session cookies, two-factor codes and secrets, vault contents, the SMTP password, the backup passphrase, e-mail addresses and the IDs of secret links. The only secret is the setup token, until the first administrator exists.
+
+`KEEPORT_LOG_LEVEL=warning` keeps only warnings and errors; `debug` adds details for troubleshooting.
+
+**fail2ban:** failed sign-ins look like `LoginFailed: by <name>, session <channel>, <reason>, from <IP>`, e.g. with the filter `failregex = \[Auth\] LoginFailed: .*, from <HOST>$`. Behind a reverse proxy, [trust it](#-trust-your-reverse-proxy) so the line shows the device's address.
+
 ## 🧯 Troubleshooting
 
 | Symptom | What to do |
@@ -848,7 +892,8 @@ Limits apply per client address. Behind a reverse proxy, [trust the proxy](#-tru
 | "Secure connection required" or `randomBytes is not a function` | The page was opened over plain `http://` with an IP or host name. Use HTTPS or an SSH tunnel to `localhost` ([details](#-secure-connection-required)). |
 | Data folder is empty in File Station, but the admin console shows vaults | The data is in a Docker volume because `KEEPORT_DATA` is not set. **Admin → Settings → Data storage** confirms it; [move it to a folder](#move-data-from-the-docker-volume-to-a-folder). |
 | Container restarts again and again | Read the first lines of the log (`sudo docker compose logs keeport`, or **Container Manager → Container → keeport → Log**). A line starting with `KeePort cannot start:` names the setting in `.env` to fix. |
-| No `setup token` in the log | An administrator already exists. Sign in at `/admin`. |
+| No `setup token` in the log | An administrator already exists — the log says `First administrator … created; the setup token is no longer valid.` Sign in at `/admin`. |
+| A request fails with "Error ID 1a2b3c4d" | Search the container log for the ID (`docker compose logs keeport \| grep 1a2b3c4d`); the line below it names the cause. Include it when you report a bug. |
 | `KeePort cannot write to data directory` on start | The data folder must belong to UID/GID `1000:1000` (`chown -R 1000:1000 <folder>`). |
 | `port is already allocated` or `address already in use` on start | Another program uses `8080` or `8081` on the host. Set `KEEPORT_HTTP_HOST_PORT` or `KEEPORT_ADMIN_HOST_PORT` in `.env` to a free port and run `docker compose up -d` ([details](#ports-already-in-use)). |
 | Admin console returns `404` on port 8080 | Expected — the admin console only answers on the admin port (`8081`, or `KEEPORT_ADMIN_HOST_PORT`). |

@@ -384,11 +384,13 @@ public sealed class VaultService
     /// Deletes kept versions of one vault beyond the configured count or age; with versions turned off, all of them.
     /// </summary>
     /// <param name="fileId">The vault's ID.</param>
-    public void PruneVersions(string fileId)
+    /// <returns>How many versions were removed.</returns>
+    public int PruneVersions(string fileId)
     {
         var (maxCount, maxDays) = _db.GetVersionSettings();
         var cutoff = maxDays > 0 ? DateTimeOffset.UtcNow.AddDays(-maxDays) : DateTimeOffset.MinValue;
         var kept = 0;
+        var removed = 0;
         foreach (var version in _db.ListArchivedRevisions(fileId))
         {
             if (kept < maxCount && version.SavedAt >= cutoff)
@@ -398,16 +400,21 @@ public sealed class VaultService
             }
             TryDelete(GetVersionPath(fileId, version.Revision));
             _db.DeleteRevision(fileId, version.Revision);
+            removed++;
         }
+        return removed;
     }
 
     /// <summary>Applies the retention to the kept versions of every vault, e.g. daily and after a settings change.</summary>
-    public void PruneAllVersions()
+    /// <returns>How many versions were removed.</returns>
+    public int PruneAllVersions()
     {
+        var removed = 0;
         foreach (var fileId in _db.ListFilesWithArchivedRevisions())
         {
-            PruneVersions(fileId);
+            removed += PruneVersions(fileId);
         }
+        return removed;
     }
 
     /// <summary>Builds a unique, valid display name for a conflict copy.</summary>

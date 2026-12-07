@@ -56,6 +56,8 @@ Use these terms everywhere. German addresses the user with **du** (informal, low
 | backup | Backup | sauvegarde |
 | restore (verb / noun) | wiederherstellen / Wiederherstellung | restaurer / restauration |
 | backup passphrase | Backup-Passphrase | phrase de passe de sauvegarde |
+| container log | Container-Log | journal du conteneur |
+| setup token | Einrichtungs-Token | jeton de configuration |
 | shared secret | geteiltes Secret | secret partagé |
 
 Keep as they are in every language: KeePort, KeePass, KeePassXC, KeePass2Android, KeePassium, WebDAV, TOTP, KDBX,

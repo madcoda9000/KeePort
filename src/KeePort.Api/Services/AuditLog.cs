@@ -1,4 +1,7 @@
+using System.Collections.Concurrent;
+using System.Text.RegularExpressions;
 using KeePort.Api.Data;
+using KeePort.Api.Logging;
 using KeePort.Api.Security;
 using Microsoft.AspNetCore.Http;
 
@@ -11,6 +14,7 @@ public static class AuditActions
     public const string LoginFailed = nameof(LoginFailed);
     public const string Logout = nameof(Logout);
     public const string SetupCompleted = nameof(SetupCompleted);
+    public const string SetupFailed = nameof(SetupFailed);
 
     public const string PasswordChanged = nameof(PasswordChanged);
     public const string EmailChanged = nameof(EmailChanged);
@@ -76,7 +80,7 @@ public static class AuditActions
     /// <summary>Every known tag with its category, in the order shown in the admin console's filter.</summary>
     public static readonly IReadOnlyList<AuditActionDto> All =
     [
-        new(LoginSucceeded, "auth"), new(LoginFailed, "auth"), new(Logout, "auth"), new(SetupCompleted, "auth"),
+        new(LoginSucceeded, "auth"), new(LoginFailed, "auth"), new(Logout, "auth"), new(SetupCompleted, "auth"), new(SetupFailed, "auth"),
         new(InvitationAccepted, "auth"), new(PasswordResetRequested, "auth"), new(PasswordResetCompleted, "auth"),
         new(PasswordChanged, "account"), new(EmailChanged, "account"), new(SettingsChanged, "account"), new(EmailVerified, "account"),
         new(MfaEnabled, "account"), new(MfaDisabled, "account"), new(MfaRecoveryCodesCreated, "account"),
@@ -97,6 +101,10 @@ public static class AuditActions
 
     private static readonly Dictionary<string, string> Categories = All.ToDictionary(/* Tag. */ a => a.Action, /* Category. */ a => a.Category);
 
+    /// <summary>Whether a tag is known.</summary>
+    /// <param name="action">The action tag.</param>
+    public static bool IsKnown(string action) => Categories.ContainsKey(action);
+
     /// <summary>Returns the category of a known tag.</summary>
     /// <param name="action">The action tag.</param>
     /// <exception cref="ArgumentException">The tag is not in <see cref="All"/>.</exception>
@@ -107,9 +115,21 @@ public static class AuditActions
 /// <summary>
 /// Writes audit log entries. Recording never changes the outcome of the action it describes: a failure to write is
 /// reported in the container log and otherwise ignored. Entries never contain passwords, tokens or vault content.
+/// Every entry also goes to the container log as one short line, with e-mail addresses left out.
 /// </summary>
-public sealed class AuditLog
+public sealed partial class AuditLog
 {
+    /// <summary>Actions that go to the container log as a warning even when they succeed, because they change access.</summary>
+    private static readonly HashSet<string> Notable = new(StringComparer.Ordinal)
+    {
+        AuditActions.SetupCompleted, AuditActions.UserDeleted, AuditActions.UserRoleChanged, AuditActions.UserDisabled,
+        AuditActions.UserPasswordReset, AuditActions.MfaReset, AuditActions.MfaDisabled, AuditActions.MfaSettingsChanged,
+        AuditActions.RateLimitsChanged, AuditActions.VaultDeleted, AuditActions.RestoreStarted, AuditActions.RestoreCompleted
+    };
+
+    private readonly ILoggerFactory? _loggers;
+    private readonly ConcurrentDictionary<string, ILogger> _mirrors = new(StringComparer.Ordinal);
+
     private const int MaxTextLength = 200;
     private const int MaxUserAgentLength = 300;
 
@@ -120,10 +140,12 @@ public sealed class AuditLog
     /// <summary>Creates the audit log and reads the configured retention.</summary>
     /// <param name="db">The SQLite store for KeePort metadata.</param>
     /// <param name="logger">The container log for write failures.</param>
-    public AuditLog(KeePortDb db, ILogger<AuditLog> logger)
+    /// <param name="loggers">Creates the container loggers for the entries; null writes no lines (container commands).</param>
+    public AuditLog(KeePortDb db, ILogger<AuditLog> logger, ILoggerFactory? loggers = null)
     {
         _db = db;
         _logger = logger;
+        _loggers = loggers;
         _retentionDays = db.GetAuditRetentionDays();
     }
 
@@ -159,9 +181,11 @@ public sealed class AuditLog
         string? targetName = null,
         string? details = null)
     {
+        string? ip = null;
         try
         {
             actor ??= context is null ? null : ApiAuth.GetUser(context);
+            ip = context is null ? null : ClientIp.Format(context.Connection.RemoteIpAddress);
             var userAgent = context?.Request.Headers.UserAgent.ToString();
             _db.AddAuditEntry(new AuditEntryDto(
                 0,
@@ -175,7 +199,7 @@ public sealed class AuditLog
                 targetId,
                 Shorten(targetName, MaxTextLength),
                 Shorten(details, MaxTextLength * 2),
-                context is null ? null : ClientIp.Format(context.Connection.RemoteIpAddress),
+                ip,
                 string.IsNullOrWhiteSpace(userAgent) ? null : Shorten(userAgent, MaxUserAgentLength)),
                 _retentionDays);
         }
@@ -183,7 +207,59 @@ public sealed class AuditLog
         {
             _logger.LogWarning(ex, "Could not write audit log entry {Action}.", action);
         }
+        Mirror(action, success, actor?.Username ?? actorName, targetType, targetName, details, ip);
     }
+
+    /// <summary>
+    /// Writes the entry to the container log as one line, e.g.
+    /// <c>LoginFailed: by bob, session Admin console, Wrong password, from 192.168.2.50</c>. Failures and the
+    /// <see cref="Notable"/> actions are warnings. Values are cleaned of line breaks, and e-mail addresses are replaced.
+    /// </summary>
+    /// <param name="action">The action tag.</param>
+    /// <param name="success">Whether the action succeeded.</param>
+    /// <param name="actor">The acting account's name.</param>
+    /// <param name="targetType">The kind of object acted on.</param>
+    /// <param name="targetName">The name of the object acted on.</param>
+    /// <param name="details">The secret-free description.</param>
+    /// <param name="ip">The client's IP address.</param>
+    private void Mirror(string action, bool success, string? actor, string? targetType, string? targetName, string? details, string? ip)
+    {
+        if (_loggers is null || !AuditActions.IsKnown(action))
+        {
+            return;
+        }
+        var logger = _mirrors.GetOrAdd(AuditActions.CategoryOf(action), /* Creates the logger of an audit area once. */ category => _loggers.CreateLogger(LogAreas.ForAudit(category)));
+        var parts = new List<string>(4);
+        if (!string.IsNullOrWhiteSpace(actor))
+        {
+            parts.Add("by " + ForLog(actor));
+        }
+        if (!string.IsNullOrWhiteSpace(targetName))
+        {
+            parts.Add(string.IsNullOrEmpty(targetType) ? ForLog(targetName) : $"{targetType} {ForLog(targetName)}");
+        }
+        if (!string.IsNullOrWhiteSpace(details))
+        {
+            parts.Add(ForLog(details));
+        }
+        if (ip is not null)
+        {
+            parts.Add("from " + ip);
+        }
+        var level = !success || Notable.Contains(action) ? LogLevel.Warning : LogLevel.Information;
+        var result = success || action.EndsWith("Failed", StringComparison.Ordinal) ? string.Empty : " (failed)";
+        logger.Log(level, "{Action}{Result}: {Entry}", action, result, string.Join(", ", parts));
+    }
+
+    /// <summary>Shortens a value for the container log, replaces e-mail addresses and escapes control characters.</summary>
+    /// <param name="value">The value.</param>
+    /// <returns>The value as it may appear in the log.</returns>
+    public static string ForLog(string value)
+        => LogText.Clean(EmailPattern().Replace(Shorten(value, MaxTextLength * 2)!, "<e-mail>"))!;
+
+    /// <summary>Matches e-mail addresses, which stay in the audit log but not in the container log.</summary>
+    [GeneratedRegex(@"[^\s@,;:<>()\[\]""']+@[^\s@,;:<>()\[\]""']+\.[A-Za-z]{2,}")]
+    private static partial Regex EmailPattern();
 
     /// <summary>Cuts a text to a maximum length, keeping null as null.</summary>
     /// <param name="text">The text to shorten.</param>
