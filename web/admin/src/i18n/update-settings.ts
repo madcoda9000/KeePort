@@ -62,7 +62,7 @@ export default defineMessages({
     title: 'Mises à jour',
     description: 'KeePort demande à GitHub toutes les 12 heures si une nouvelle version est parue. GitHub voit l’adresse IP du serveur, mais ni la version, ni les utilisateurs, ni les coffres-forts.',
     enabled: 'Rechercher les nouvelles versions de KeePort',
-    enabledHelp: 'Les administrateurs voient un avis après la connexion et, si l’e-mail est configuré, reçoivent un e-mail par nouvelle version.',
+    enabledHelp: 'Les administrateurs voient un avis après la connexion et, si l’envoi d’e-mails est configuré, reçoivent un e-mail par nouvelle version.',
     showInVault: 'Afficher aussi l’avis dans le coffre-fort web',
     showInVaultHelp: 'Les utilisateurs savent ainsi qu’une mise à jour arrive. Ils ne peuvent pas l’installer eux-mêmes.',
     lockedByServer: 'Désactivé sur le serveur avec KEEPORT_UPDATE_CHECK=false.',

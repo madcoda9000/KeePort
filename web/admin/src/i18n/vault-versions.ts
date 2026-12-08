@@ -99,7 +99,7 @@ export default defineMessages({
     current: 'Actuelle',
     unknown: 'Inconnu',
     sourceWebVault: 'Coffre-fort web',
-    sourceUpload: 'Envoi',
+    sourceUpload: 'Téléversement',
     sourceConflictCopy: 'Copie de conflit',
     sourceRestore: 'Restauration de la révision {revision}',
     download: 'Télécharger la révision {revision}',

@@ -58,7 +58,7 @@ export default defineMessages({
     emailSaved: 'Adresse e-mail enregistrée.',
     emailFailed: 'Impossible d’enregistrer l’adresse e-mail.',
     currentPassword: 'Mot de passe actuel',
-    emailPasswordHelp: 'Nécessaire pour une nouvelle adresse, afin que personne ne puisse rattacher votre compte à une autre boîte depuis une session ouverte.',
+    emailPasswordHelp: 'Nécessaire pour une nouvelle adresse, afin que personne ne puisse rattacher votre compte à une autre adresse e-mail depuis une session ouverte.',
     newPassword: 'Nouveau mot de passe',
     confirmPassword: 'Confirmer le nouveau mot de passe',
     changePassword: 'Changer le mot de passe',

@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.35.5] - 2026-12-08
+
+### Changed
+
+- **French texts proofread.** About 50 texts in the web vault, the admin console and KeePort Connect read more naturally and use the same words everywhere, for example "J’ai partagé un secret avec vous" in the e-mail of a secret link, "Content de vous revoir" on the unlock page, "Expiration : dans 3 mois" for an entry's expiry, "{count} codes restants" for recovery codes, "Le mot de passe de votre compte", "Statut" in all table columns, "téléversement" for uploads and "jeton de configuration" for the setup token. The extension's settings no longer say "Verrouiller après minutes".
+- **On a phone, the web vault lists the vaults right on the start page.** The sidebar is closed there, so "Choose a vault from the sidebar" was hard to follow; the hint now says "Choose a vault to unlock it".
+- A new browser check opens every main view of the web vault and the admin console at phone size and makes sure nothing scrolls sideways.
+
 ## [0.35.4] - 2026-12-08
 
 ### Added
@@ -951,6 +959,7 @@ First beta release.
 - Login and setup share a configurable per-IP rate limit; session checks and sign-out are exempt. WebDAV has a separate configurable limit applied before authentication.
 - Admin accounts can only sign in to the Admin console; Vault and WebDAV require a separate user account. Admin sessions are scoped to the Admin API, so existing admins need to sign in again after updating.
 
+[0.35.5]: https://github.com/madcoda9000/KeePort/compare/v0.35.4...v0.35.5
 [0.35.4]: https://github.com/madcoda9000/KeePort/compare/v0.35.3...v0.35.4
 [0.35.3]: https://github.com/madcoda9000/KeePort/compare/v0.35.2...v0.35.3
 [0.35.2]: https://github.com/madcoda9000/KeePort/compare/v0.35.1...v0.35.2

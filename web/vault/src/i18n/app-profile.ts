@@ -113,7 +113,7 @@ export default defineMessages({
     changePasswordTitle: 'Changer le mot de passe du compte',
     changePasswordHint: 'Le mot de passe maître de votre coffre-fort n’est pas modifié.',
     currentPassword: 'Mot de passe actuel',
-    emailPasswordHelp: 'Nécessaire pour une nouvelle adresse, afin que personne ne puisse rattacher votre compte à une autre boîte depuis une session ouverte.',
+    emailPasswordHelp: 'Nécessaire pour une nouvelle adresse, afin que personne ne puisse rattacher votre compte à une autre adresse e-mail depuis une session ouverte.',
     newPassword: 'Nouveau mot de passe',
     confirmPassword: 'Confirmer le nouveau mot de passe',
     changing: 'Modification…',

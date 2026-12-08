@@ -37,7 +37,7 @@ export default defineMessages({
     description: 'Durée de conservation des connexions et des modifications. Au plus {max} entrées sont conservées dans tous les cas.',
     loading: 'Chargement des paramètres du journal d’audit…',
     retention: 'Conserver les entrées pendant (jours)',
-    retentionHelp: 'Les entrées plus anciennes sont supprimées. Une valeur plus courte supprime immédiatement les entrées plus anciennes. Par défaut : 365.',
+    retentionHelp: 'Les entrées plus anciennes que cette durée sont supprimées. Une valeur plus courte supprime immédiatement les entrées plus anciennes. Par défaut : 365.',
     saving: 'Enregistrement…',
     save: 'Enregistrer la durée de conservation'
   }

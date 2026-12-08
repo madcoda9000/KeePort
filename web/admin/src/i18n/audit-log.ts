@@ -120,7 +120,7 @@ export default defineMessages({
     sessionAdminConsole: 'Console d’administration',
     sessionWebVault: 'Coffre-fort web',
     categoryAuth: 'Connexion',
-    categoryAccount: 'Propre compte',
+    categoryAccount: 'Votre compte',
     categoryUser: 'Utilisateurs',
     categoryVault: 'Coffres-forts',
     categoryWebdav: 'WebDAV',

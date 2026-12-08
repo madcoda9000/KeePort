@@ -79,7 +79,7 @@ export default defineMessages({
     copyPassword: 'Passwort kopieren'
   },
   fr: {
-    expiresQuick: 'Définir à',
+    expiresQuick: 'Expiration :',
     inMonths: { one: 'dans {count} mois', other: 'dans {count} mois' },
     newFromTemplate: 'Nouveau : {template}',
     newEntry: 'Nouvelle entrée',
@@ -102,7 +102,7 @@ export default defineMessages({
     notes: 'Notes',
     tags: 'Étiquettes',
     totpSecret: 'Secret TOTP',
-    totpHelp: 'Utilisez une URI otpauth ou un secret Base32. Un secret Base32 est enregistré comme URI otpauth afin que les applications KeePass comme KeePass2Android et KeePassXC l’affichent comme TOTP.',
+    totpHelp: 'Utilisez un URI otpauth ou un secret Base32. Un secret Base32 est enregistré comme URI otpauth afin que les applications KeePass comme KeePass2Android et KeePassXC l’affichent comme TOTP.',
     copyCode: 'Copier le code',
     copyUriHint: 'Copier l’URI de provisionnement, secret compris',
     copyUri: 'Copier l’URI TOTP',

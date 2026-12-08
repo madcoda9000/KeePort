@@ -60,9 +60,9 @@ export default defineMessages({
     notificationsTitle: 'Notifications par e-mail',
     notificationsHelp: 'Les changements de mot de passe sont toujours signalés. Les notifications ne sont envoyées qu’à une adresse confirmée.',
     notifySignIn: 'Connexions depuis un nouveau navigateur ou appareil',
-    notifySignInHelp: 'Un e-mail lorsque votre compte est connecté depuis un navigateur qu’il n’a pas utilisé au cours des 90 derniers jours.',
+    notifySignInHelp: 'Un e-mail lorsqu’une connexion à votre compte a lieu depuis un navigateur non utilisé au cours des 90 derniers jours.',
     notifyAppPassword: 'Nouveaux mots de passe d’application WebDAV',
     notifyAppPasswordHelp: 'Un e-mail lorsqu’un administrateur crée un mot de passe d’application pour votre compte.',
-    notificationsSaved: 'Notifications enregistrées.'
+    notificationsSaved: 'Paramètres de notification enregistrés.'
   }
 });

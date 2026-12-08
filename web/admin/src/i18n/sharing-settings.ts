@@ -135,7 +135,7 @@ export default defineMessages({
     maxViews: 'Nombre maximal de consultations par lien',
     requirePassword: 'Toujours exiger un mot de passe pour le destinataire',
     allowEmail: 'KeePort peut envoyer le lien par e-mail au destinataire (nécessite un mot de passe pour le destinataire)',
-    allowEmailCode: 'Les destinataires peuvent devoir confirmer leur adresse e-mail avec un code',
+    allowEmailCode: 'KeePort peut demander aux destinataires de confirmer leur adresse e-mail avec un code',
     emailNotConfigured: 'Configurez d’abord l’envoi d’e-mails ; d’ici là, ni liens ni codes ne peuvent être envoyés par e-mail.',
     rulesHelp: 'Le partage nécessite toujours l’accès en lecture et écriture au coffre-fort.',
     save: 'Enregistrer les règles',

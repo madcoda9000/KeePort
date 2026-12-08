@@ -136,11 +136,11 @@ export default defineMessages({
     fromAddress: 'Adresse de l’expéditeur',
     fromName: 'Nom de l’expéditeur',
     publicUrl: 'Adresse du coffre-fort web',
-    publicUrlHelp: 'Les liens des e-mails pointent ici, par ex. https://vault.example.com. Jamais la console d’administration.',
+    publicUrlHelp: 'Les liens des e-mails pointent ici, p. ex. https://vault.example.com. Jamais la console d’administration.',
     warningsTitle: 'Alertes administrateur',
     warningsHelp: 'Envoyées à chaque administrateur dont l’adresse est confirmée (Profil → confirmer).',
     warnFailedSignIns: 'Nombreuses connexions échouées (au plus une fois par heure)',
-    warnCertificate: 'Le certificat admin expire dans 30 jours',
+    warnCertificate: 'Le certificat d’administration expire dans moins de 30 jours',
     warnStorage: 'Données hors d’un dossier de l’hôte (chaque semaine)',
     warnDiskSpace: 'Espace disque faible, moins de 1 Go ou 5 % (chaque jour)',
     warnBackup: 'Aucune sauvegarde réussie depuis deux jours (chaque jour)',
@@ -163,7 +163,7 @@ export default defineMessages({
     saveFailed: 'Impossible d’enregistrer les paramètres e-mail.',
     invalidPort: 'Saisissez un port de 1 à 65535.',
     logDays: 'Conserver le journal des e-mails (jours)',
-    logDaysHelp: 'Les e-mails envoyés ou abandonnés restent aussi longtemps dans le journal des e-mails (1 à 365 jours). Leur contenu n’est jamais conservé.',
+    logDaysHelp: 'Les e-mails envoyés ou abandonnés restent ce nombre de jours dans le journal des e-mails (1 à 365). Leur contenu n’est jamais conservé.',
     invalidLogDays: 'Saisissez entre 1 et 365 jours pour le journal des e-mails.',
     retry: 'Réessayer'
   }

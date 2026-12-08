@@ -179,7 +179,7 @@ export default defineMessages({
     col_title: 'Titre',
     col_username: 'Nom d’utilisateur',
     col_url: 'URL',
-    col_status: 'État',
+    col_status: 'Statut',
     status_new: 'Nouvelle',
     status_duplicate: 'Déjà présente',
     status_skipped: 'Ignorée',

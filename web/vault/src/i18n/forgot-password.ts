@@ -26,7 +26,7 @@ export default defineMessages({
   },
   fr: {
     title: 'Réinitialiser votre mot de passe',
-    intro: 'Saisissez votre nom d’utilisateur ou votre adresse e-mail. Nous vous envoyons un lien pour choisir un nouveau mot de passe du compte.',
+    intro: 'Saisissez votre nom d’utilisateur ou votre adresse e-mail. Nous vous envoyons un lien pour choisir un nouveau mot de passe pour votre compte.',
     identifier: 'Nom d’utilisateur ou adresse e-mail',
     identifierHelp: 'Uniquement pour les comptes dont l’adresse e-mail est confirmée. Les administrateurs s’adressent à un autre administrateur.',
     send: 'Envoyer le lien',

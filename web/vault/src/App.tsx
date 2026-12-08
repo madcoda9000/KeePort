@@ -2338,6 +2338,19 @@ export default function App() {
                     : tUnlock('noVaultsHint')}
                 </CardDescription>
               </CardHeader>
+              {files.length > 0 && (
+                // On a phone the sidebar is closed, so the vaults are offered here as well.
+                <CardContent className="grid gap-2 md:hidden">
+                  {files.map(/**
+                   * Offers one vault.
+                   * @param file - The vault.
+                   */ (file) => (
+                    <Button key={file.id} type="button" variant="outline" className="justify-start" onClick={/** Opens the vault's unlock form. */ () => selectFile(file)}>
+                      <DatabaseIcon /> {file.name}
+                    </Button>
+                  ))}
+                </CardContent>
+              )}
             </Card>
           ) : !unlocked ? (
             <Card key={selectedFile.id} className="w-full max-w-lg">

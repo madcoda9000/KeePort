@@ -55,7 +55,7 @@ export default defineMessages({
     turnOn: 'In deinem Profil einschalten'
   },
   fr: {
-    expiringTitle: 'Expire bientôt',
+    expiringTitle: 'Expirent bientôt',
     expiringDescription: 'Expirent dans le délai de rappel de vos paramètres de compte.',
     weakTitle: 'Faibles',
     weakDescription: 'Mots de passe courts, courants ou prévisibles',
