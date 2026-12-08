@@ -62,7 +62,27 @@ public sealed class VaultService
 
     /// <summary>Resolves the encrypted file path from the vault's stored filename.</summary>
     /// <param name="file">The metadata of the vault file to operate on.</param>
-    public string GetContentPath(VaultFileRecord file) => Path.Combine(_db.VaultDirectory, file.StoredName);
+    /// <exception cref="InvalidOperationException">The stored name would lead outside the vault folder.</exception>
+    public string GetContentPath(VaultFileRecord file) => InsideFolder(_db.VaultDirectory, file.StoredName);
+
+    /// <summary>
+    /// Builds a path in a folder from a stored name and makes sure it stays there: names come from the database, which a
+    /// restored backup could have changed. Only plain file or folder names are accepted.
+    /// </summary>
+    /// <param name="folder">The folder.</param>
+    /// <param name="parts">The stored names below it.</param>
+    /// <exception cref="InvalidOperationException">A part is not a plain name.</exception>
+    private static string InsideFolder(string folder, params string[] parts)
+    {
+        foreach (var part in parts)
+        {
+            if (string.IsNullOrEmpty(part) || part is "." or ".." || part.IndexOfAny(['/', '\\', '\0']) >= 0 || Path.IsPathRooted(part))
+            {
+                throw new InvalidOperationException("A stored vault file name is not a plain file name.");
+            }
+        }
+        return Path.Combine([folder, .. parts]);
+    }
 
     /// <summary>Reads the encrypted bytes or returns null if the stored file is missing.</summary>
     /// <param name="file">The metadata of the vault file to operate on.</param>
@@ -325,8 +345,9 @@ public sealed class VaultService
     /// <summary>Returns the file path of one kept version.</summary>
     /// <param name="fileId">The vault's ID.</param>
     /// <param name="revision">The revision number.</param>
+    /// <exception cref="InvalidOperationException">The vault ID would lead outside the version folder.</exception>
     public string GetVersionPath(string fileId, long revision)
-        => Path.Combine(VersionDirectory, fileId, revision.ToString(CultureInfo.InvariantCulture) + ".kdbx");
+        => InsideFolder(VersionDirectory, fileId, revision.ToString(CultureInfo.InvariantCulture) + ".kdbx");
 
     /// <summary>
     /// Copies the current content into the version folder and marks the revision as kept. Copying, not moving, keeps the

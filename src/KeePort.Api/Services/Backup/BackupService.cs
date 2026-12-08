@@ -305,7 +305,9 @@ public sealed partial class BackupService
         using var slot = holdingGate ? null : await EnterAsync(wait: false, cancellationToken);
         var started = DateTimeOffset.UtcNow;
         var runId = _db.StartBackupRun("backup", trigger, started, actor?.Username);
-        var staging = Path.Combine(_options.Directory, $".staging-{Guid.NewGuid():N}");
+        // The unencrypted copy is made inside /data, only readable by KeePort, never in the backup folder, which is often
+        // synced elsewhere; only the encrypted .kpbak goes there.
+        var staging = Path.Combine(StagingRoot, Guid.NewGuid().ToString("N"));
         string? partial = null;
         _logger.LogInformation("Backup started ({Trigger}).", trigger);
         try
@@ -318,7 +320,15 @@ public sealed partial class BackupService
             CleanStaleFiles();
 
             var name = FreeFileName(started);
-            System.IO.Directory.CreateDirectory(staging);
+            if (OperatingSystem.IsWindows())
+            {
+                System.IO.Directory.CreateDirectory(staging);
+            }
+            else
+            {
+                System.IO.Directory.CreateDirectory(StagingRoot, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+                System.IO.Directory.CreateDirectory(staging, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            }
             await _vaults.RunExclusiveAsync(/* Copies the database and the vault files as one consistent state. */ async () =>
             {
                 _db.BackupDatabaseTo(Path.Combine(staging, BackupArchive.DatabaseName));
@@ -549,9 +559,25 @@ public sealed partial class BackupService
     public void RecordDownload(string name, HttpContext context)
         => _audit.Record(context, AuditActions.BackupDownloaded, targetType: "backup", targetName: name);
 
-    /// <summary>Removes leftovers of interrupted runs: staging folders and partial files older than a day.</summary>
+    /// <summary>The folder in /data where a backup run copies the data before encrypting it.</summary>
+    private string StagingRoot => Path.Combine(_db.DataDir, ".backup-staging");
+
+    /// <summary>
+    /// Removes leftovers of interrupted runs: copies in /data and partial files older than a day, and at once any
+    /// unencrypted copy that versions before 0.35.3 left in the backup folder.
+    /// </summary>
     public void CleanStaleFiles()
     {
+        if (System.IO.Directory.Exists(StagingRoot))
+        {
+            foreach (var path in System.IO.Directory.EnumerateDirectories(StagingRoot))
+            {
+                if (System.IO.Directory.GetLastWriteTimeUtc(path) < DateTime.UtcNow.AddDays(-1))
+                {
+                    TryDelete(path);
+                }
+            }
+        }
         if (!System.IO.Directory.Exists(_options.Directory))
         {
             return;
@@ -566,8 +592,8 @@ public sealed partial class BackupService
             foreach (var path in System.IO.Directory.EnumerateFileSystemEntries(folder))
             {
                 var name = Path.GetFileName(path);
-                if ((name.StartsWith(".staging-", StringComparison.Ordinal) || name.EndsWith(".partial", StringComparison.Ordinal)) &&
-                    File.GetLastWriteTimeUtc(path) < cutoff)
+                if (name.StartsWith(".staging-", StringComparison.Ordinal) ||
+                    (name.EndsWith(".partial", StringComparison.Ordinal) && File.GetLastWriteTimeUtc(path) < cutoff))
                 {
                     TryDelete(path);
                 }

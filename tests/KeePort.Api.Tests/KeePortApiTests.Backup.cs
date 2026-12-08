@@ -146,6 +146,9 @@ public partial class KeePortApiTests
             Assert.True(backup.GetProperty("checkOk").GetBoolean());
             Assert.Equal("ok", overview.GetProperty("status").GetProperty("passphrase").GetString());
             Assert.Contains("BackupCreated", AuditActionsIn(sourceDir));
+            // Only encrypted files in the backup folder; the unencrypted copy lived in /data and is gone.
+            Assert.All(Directory.EnumerateFileSystemEntries(BackupDir), /* Entry. */ path => Assert.EndsWith(".kpbak", path, StringComparison.Ordinal));
+            Assert.Empty(Directory.Exists(Path.Combine(sourceDir, ".backup-staging")) ? Directory.EnumerateFileSystemEntries(Path.Combine(sourceDir, ".backup-staging")) : []);
 
             // The dashboard knows about it, too.
             var dashboard = await GetJsonAsync(sourceAdmin, "/api/admin/dashboard");

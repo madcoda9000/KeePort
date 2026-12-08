@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.35.3] - 2026-12-08
+
+Last part of the fixes from the security review before 1.0: backup, restore and operation.
+
+### Security
+
+- **A restore checks what is inside the backup.** The archive was checked file by file, but the database and key files in it were trusted: a crafted backup could name vault files outside the vault folder (to read, overwrite or delete files in the container), bring SQL triggers, or add foreign data-protection keys. KeePort now refuses such a backup before anything is used, and file paths built from the database are checked to stay in their folder. This needed an administrator account with its password.
+- **No unencrypted copy in the backup folder any more.** A backup run copied the database, the keys and the admin certificate unencrypted into the backup folder before encrypting them, and that folder is often synced elsewhere; after an interrupted run the copy stayed there. The copy is now made in `/data/.backup-staging`, readable only by KeePort, and left-overs of older versions in the backup folder are removed.
+- **The update script's data copies are only readable by root** (they were readable by every user of the NAS) and the script reminds you that they are not encrypted. The target version must look like a release tag, and file names are no longer pasted into a shell command.
+- **Limits for foreign backups:** at most 256 MiB, 10 passes and 8 lanes for the key derivation (was 1 GiB and 20 passes, enough to stall a small NAS), at most 200,000 files, and the backup must fit on the data volume with 512 MiB to spare.
+- **Files restored from a backup are only readable by KeePort** (0600), above all the admin certificate's private key and the data-protection keys; an admin certificate that is readable by others is fixed at the start.
+- **Container:** the program files belong to root, so KeePort cannot change them, and `docker-compose.yml` drops all Linux capabilities and sets `no-new-privileges`.
+- Only the administrator who prepared a restore can discard it.
+
+### Fixed
+
+- A complete restore that was interrupted while it swapped the data (power cut, killed container) left an empty data folder, with the previous state only in `.before-restore-…`. The next start now puts the previous state back.
+- A backup whose database comes from a newer KeePort is refused with a clear message instead of an error.
+
 ## [0.35.2] - 2026-12-08
 
 Second part of the fixes from the security review before 1.0: vaults, WebDAV, secret links and the web pages.
@@ -921,6 +940,7 @@ First beta release.
 - Login and setup share a configurable per-IP rate limit; session checks and sign-out are exempt. WebDAV has a separate configurable limit applied before authentication.
 - Admin accounts can only sign in to the Admin console; Vault and WebDAV require a separate user account. Admin sessions are scoped to the Admin API, so existing admins need to sign in again after updating.
 
+[0.35.3]: https://github.com/madcoda9000/KeePort/compare/v0.35.2...v0.35.3
 [0.35.2]: https://github.com/madcoda9000/KeePort/compare/v0.35.1...v0.35.2
 [0.35.1]: https://github.com/madcoda9000/KeePort/compare/v0.35.0...v0.35.1
 [0.35.0]: https://github.com/madcoda9000/KeePort/compare/v0.34.0...v0.35.0

@@ -132,6 +132,9 @@ public sealed class BackupFileTests : IDisposable
         var (header, _) = BackupFile.ReadHeader(input);
         var crafted = header with { Kdf = header.Kdf with { MemoryKiB = 64 * 1024 * 1024 } };
         Assert.Throws<BackupCorruptException>(/* Unwraps with the crafted cost. */ () => BackupFile.UnwrapKey(crafted, Passphrase));
+        // Since 0.35.3 the limit is 256 MiB and 10 passes: 1 GiB or 20 passes would stall a small NAS for minutes.
+        Assert.Throws<BackupCorruptException>(/* 1 GiB. */ () => BackupFile.UnwrapKey(header with { Kdf = header.Kdf with { MemoryKiB = 1024 * 1024 } }, Passphrase));
+        Assert.Throws<BackupCorruptException>(/* 20 passes. */ () => BackupFile.UnwrapKey(header with { Kdf = header.Kdf with { Iterations = 20 } }, Passphrase));
     }
 
     /// <summary>Other files are not taken for backups.</summary>

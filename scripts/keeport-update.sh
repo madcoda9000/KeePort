@@ -67,6 +67,8 @@ if [ -z "$TARGET" ]; then
   [ -n "$TARGET" ] || die "Could not determine the latest release. Pass a version, e.g.: sudo bash $0 v0.15.0"
 fi
 case "$TARGET" in v*) ;; *) TARGET="v$TARGET" ;; esac
+# Only release tag names: the target ends up in paths, URLs and commands.
+[[ "$TARGET" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || die "Not a KeePort version: $TARGET (expected e.g. v1.2.3)."
 
 info "Installed: v$CURRENT   ->   target: $TARGET"
 if [ "v$CURRENT" = "$TARGET" ] && [ "${FORCE:-0}" != "1" ]; then
@@ -169,7 +171,9 @@ info "Stopping KeePort"
 # An older Compose may reject an edited docker-compose.yml; the container is then stopped directly.
 compose "$APP_DIR" stop || docker stop "$CONTAINER" >/dev/null || die "KeePort could not be stopped."
 
+# The copies hold the whole data folder unencrypted (database, keys, admin certificate): only root may read them.
 mkdir -p "$BACKUP_DIR"
+chmod 700 "$BACKUP_DIR"
 BACKUP_FILE="$BACKUP_DIR/keeport-data-v$CURRENT-$STAMP.tgz"
 info "Backing up the data to $BACKUP_FILE"
 if [ "$DATA_KIND" = "volume" ]; then
@@ -180,6 +184,7 @@ else
   tar czf "$BACKUP_FILE" -C "$DATA_PATH" . \
     || { restart_previous; die "Backup failed - KeePort keeps running unchanged."; }
 fi
+chmod 600 "$BACKUP_FILE"
 
 # --- Swap the folders ---------------------------------------------------------
 OLD_DIR="$BASE_DIR/$APP_NAME-old-v$CURRENT-$STAMP"
@@ -217,8 +222,10 @@ restore_data() {
   info "Putting the data back as it was before the update"
   if [ "$DATA_KIND" = "volume" ]; then
     FAILED_DATA="$BACKUP_DIR/keeport-data-failed-$TARGET-$STAMP.tgz"
+    # The file names are passed as arguments, never pasted into the command.
     docker run --rm -v "$VOLUME":/data -v "$BACKUP_DIR":/backup alpine sh -c \
-      "tar czf '/backup/$(basename "$FAILED_DATA")' -C /data . && find /data -mindepth 1 -delete && tar xzf '/backup/$(basename "$BACKUP_FILE")' -C /data" \
+      'tar czf "/backup/$1" -C /data . && chmod 600 "/backup/$1" && find /data -mindepth 1 -delete && tar xzf "/backup/$2" -C /data' \
+      restore-data "$(basename "$FAILED_DATA")" "$(basename "$BACKUP_FILE")" \
       || warn "The data could not be put back. Restore $BACKUP_FILE into the volume $VOLUME by hand."
   else
     FAILED_DATA="$DATA_PATH.failed-$TARGET-$STAMP"
@@ -287,6 +294,9 @@ info "Done: KeePort v$NOW is running."
 echo
 echo "  Data backup:        $BACKUP_FILE"
 echo "  Previous version:   $OLD_DIR"
+echo
+echo "  The data backups in $BACKUP_DIR are not encrypted and only readable by root."
+echo "  Keep the newest and delete older ones you no longer need."
 echo
 echo "  When everything works, clean up with:"
 echo "    sudo rm -rf \"$OLD_DIR\""

@@ -6,6 +6,9 @@ import { defineMessages, translate } from '../core.ts';
  */
 const serverErrors = defineMessages({
   en: {
+    'The backup\'s database names a vault file in a form KeePort never writes.': 'The backup\'s database names a vault file in a form KeePort never writes.',
+    'The backup\'s database names a vault version in a form KeePort never writes.': 'The backup\'s database names a vault version in a form KeePort never writes.',
+    'The backup\'s database is from a newer KeePort. Update KeePort first.': 'The backup\'s database is from a newer KeePort. Update KeePort first.',
     'The vault changed on the server, and it already has too many conflict copies, so your version was not kept. Reload the vault and make the change again.': 'The vault changed on the server, and it already has too many conflict copies, so your version was not kept. Reload the vault and make the change again.',
     'Enter the SMTP password again: the server, port, security or user name changed.': 'Enter the SMTP password again: the server, port, security or user name changed.',
     'The expiry reminder must be between 0 (off) and 365 days.': 'The expiry reminder must be between 0 (off) and 365 days.',
@@ -141,6 +144,9 @@ const serverErrors = defineMessages({
     'The backup was made with another passphrase. It can still be restored with that passphrase.': 'The backup was made with another passphrase. It can still be restored with that passphrase.'
   },
   de: {
+    'The backup\'s database names a vault file in a form KeePort never writes.': 'Die Datenbank im Backup nennt eine Tresordatei in einer Form, die KeePort nie schreibt.',
+    'The backup\'s database names a vault version in a form KeePort never writes.': 'Die Datenbank im Backup nennt eine Tresorversion in einer Form, die KeePort nie schreibt.',
+    'The backup\'s database is from a newer KeePort. Update KeePort first.': 'Die Datenbank im Backup stammt von einer neueren KeePort-Version. Aktualisiere KeePort zuerst.',
     'The vault changed on the server, and it already has too many conflict copies, so your version was not kept. Reload the vault and make the change again.': 'Der Tresor wurde inzwischen auf dem Server geändert, und es gibt schon zu viele Konfliktkopien. Deine Version wurde deshalb nicht gespeichert. Lade den Tresor neu und nimm die Änderung noch einmal vor.',
     'Enter the SMTP password again: the server, port, security or user name changed.': 'Gib das SMTP-Passwort erneut ein: Server, Port, Verschlüsselung oder Benutzername wurden geändert.',
     'The expiry reminder must be between 0 (off) and 365 days.': 'Die Ablauf-Erinnerung muss zwischen 0 (aus) und 365 Tagen liegen.',
@@ -276,6 +282,9 @@ const serverErrors = defineMessages({
     'The backup was made with another passphrase. It can still be restored with that passphrase.': 'Das Backup wurde mit einer anderen Passphrase erstellt. Mit dieser Passphrase lässt es sich trotzdem wiederherstellen.'
   },
   fr: {
+    'The backup\'s database names a vault file in a form KeePort never writes.': 'La base de données de la sauvegarde nomme un fichier de coffre-fort sous une forme que KeePort n’écrit jamais.',
+    'The backup\'s database names a vault version in a form KeePort never writes.': 'La base de données de la sauvegarde nomme une version de coffre-fort sous une forme que KeePort n’écrit jamais.',
+    'The backup\'s database is from a newer KeePort. Update KeePort first.': 'La base de données de la sauvegarde provient d’une version plus récente de KeePort. Mettez d’abord KeePort à jour.',
     'The vault changed on the server, and it already has too many conflict copies, so your version was not kept. Reload the vault and make the change again.': 'Le coffre-fort a été modifié sur le serveur entre-temps et il a déjà trop de copies de conflit, votre version n’a donc pas été conservée. Rechargez le coffre-fort et refaites la modification.',
     'Enter the SMTP password again: the server, port, security or user name changed.': 'Saisissez à nouveau le mot de passe SMTP : le serveur, le port, la sécurité ou le nom d’utilisateur a changé.',
     'The expiry reminder must be between 0 (off) and 365 days.': 'Le rappel d’expiration doit être compris entre 0 (désactivé) et 365 jours.',

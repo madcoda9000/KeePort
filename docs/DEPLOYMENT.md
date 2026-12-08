@@ -21,7 +21,7 @@
 All paths use the same `docker-compose.yml` and end with the same [first steps in the admin console](#-first-steps-in-the-admin-console). It starts the ready-made image of the release (`amd64` and `arm64`) from GitHub, so nothing has to be built on the NAS. See [the image](#-the-image) for Docker Hub, verifying the image and building it yourself.
 
 > [!IMPORTANT]
-> Always install a **release** (for example `v0.35.2`), not the development branch. The latest version is listed on the [Releases page](https://github.com/madcoda9000/KeePort/releases). The examples below use `v0.35.2`.
+> Always install a **release** (for example `v0.35.3`), not the development branch. The latest version is listed on the [Releases page](https://github.com/madcoda9000/KeePort/releases). The examples below use `v0.35.3`.
 
 ## 🧩 How the pieces fit together
 
@@ -124,8 +124,8 @@ ssh your-user@192.168.1.20
 cd /volume1/docker
 
 # Download and unpack the release
-curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.35.2.tar.gz | tar xz
-mv KeePort-0.35.2 keeport
+curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.35.3.tar.gz | tar xz
+mv KeePort-0.35.3 keeport
 
 # Data folder outside the app folder, writable by the container user (UID 1000)
 sudo mkdir -p /volume1/docker/keeport-data
@@ -228,8 +228,8 @@ KeePort backs itself up every day (at 21:00 by default) into `KEEPORT_BACKUP_PAT
 ssh admin@192.168.1.30
 cd /share/Container
 
-curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.35.2.tar.gz | tar xz
-mv KeePort-0.35.2 keeport
+curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.35.3.tar.gz | tar xz
+mv KeePort-0.35.3 keeport
 
 mkdir -p /share/Container/keeport-data
 chown -R 1000:1000 /share/Container/keeport-data
@@ -298,8 +298,8 @@ For a home server or VPS with Docker Engine and the Compose v2 plugin.
 
 ```bash
 mkdir keeport && cd keeport
-curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.35.2/docker-compose.yml
-curl -fsSL https://raw.githubusercontent.com/madcoda9000/KeePort/v0.35.2/.env.example -o .env
+curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.35.3/docker-compose.yml
+curl -fsSL https://raw.githubusercontent.com/madcoda9000/KeePort/v0.35.3/.env.example -o .env
 docker compose up -d
 docker compose logs keeport | grep -i "setup token"
 ```
@@ -625,7 +625,7 @@ Since 0.29, KeePort tells administrators about a new version itself: after signi
 ```bash
 cd /volume1/docker                         # QNAP: cd /share/Container
 sudo bash keeport/scripts/keeport-update.sh          # latest release
-sudo bash keeport/scripts/keeport-update.sh v0.35.2   # or a specific one
+sudo bash keeport/scripts/keeport-update.sh v0.35.3   # or a specific one
 ```
 
 On QNAP, prefix the command with `BASE_DIR=/share/Container`. The script:
@@ -637,7 +637,7 @@ On QNAP, prefix the command with `BASE_DIR=/share/Container`. The script:
 5. Moves the old version to `keeport-old-v<old>-<time>`, unpacks the new release as `keeport`, and keeps your `.env`, your `docker-compose.override.yml` and your data. Data and backup folders inside the KeePort folder (e.g. `KEEPORT_BACKUP_PATH=/volume1/docker/keeport/backups`) are moved into the new version; a missing backup folder is created for UID 1000. Folders outside the KeePort folder are still the safer choice.
 6. Downloads the image of the new release and starts KeePort, then waits until it reports healthy. If the image cannot be downloaded, it builds it from the source code instead (or always, with `BUILD=1`). **If the start fails or the container does not become healthy, it restores the previous version automatically** — with its previous image, so nothing has to be built or downloaded for that. *Since 0.35*, it also puts the data back as it was before the update, since the new version may already have changed it; the data as the new version left it is kept next to the data folder (`<data folder>.failed-<version>-<time>`) or, for a Docker volume, in `keeport-backups/keeport-data-failed-<version>-<time>.tgz`.
 
-It never deletes anything — it prints the cleanup commands at the end. If `.env` contains `KEEPORT_VERSION`, the script warns you: that line keeps the image at one version. Set `YES=1` to skip the confirmation prompt, e.g. in a scheduled task (for a password manager, updating by hand after reading the changelog is the safer habit).
+It never deletes anything — it prints the cleanup commands at the end. *Since 0.35.3* the data copies in `keeport-backups/` are only readable by root; they are **not encrypted**, so delete older ones you no longer need. If `.env` contains `KEEPORT_VERSION`, the script warns you: that line keeps the image at one version. Set `YES=1` to skip the confirmation prompt, e.g. in a scheduled task (for a password manager, updating by hand after reading the changelog is the safer habit).
 
 > [!NOTE]
 > **Updating from 0.27.x to 0.28 or later:** the script of your current version still builds the image of the new release itself, once. From the next update on, it downloads the ready-made image.
@@ -688,8 +688,8 @@ Before it stops KeePort, the update script compares your `docker-compose.yml` wi
 ```bash
 cd /volume1/docker                # QNAP: cd /share/Container
 mv keeport keeport-old
-curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.35.2.tar.gz | tar xz
-mv KeePort-0.35.2 keeport
+curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.35.3.tar.gz | tar xz
+mv KeePort-0.35.3 keeport
 cp keeport-old/.env keeport/
 cp keeport-old/docker-compose.override.yml keeport/ 2>/dev/null || true   # if you have one
 cd keeport
@@ -703,11 +703,11 @@ Delete `keeport-old` once everything works. If you installed via Container Manag
 
 ```bash
 cd keeport
-curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.35.2/docker-compose.yml   # .env stays
+curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.35.3/docker-compose.yml   # .env stays
 docker compose up -d
 ```
 
-If you cloned the repository and build yourself: `git fetch --tags && git checkout v0.35.2 && docker compose up -d --build`.
+If you cloned the repository and build yourself: `git fetch --tags && git checkout v0.35.3 && docker compose up -d --build`.
 
 ## 📦 The image
 
@@ -718,12 +718,12 @@ Each release is published as a ready-made image for `linux/amd64` and `linux/arm
 | GitHub (default) | `ghcr.io/madcoda9000/keeport` | no download limits |
 | Docker Hub | `docker.io/madcoda9000/keeport` | also found by the Synology Container Manager registry search |
 
-Tags: the exact version (`0.35.2`), the newest patch of a minor version (`0.32`), from 1.0 on the newest release of a major version (`1`), and `latest`. Pre-releases (e.g. `1.1.0-rc.1`) only get their exact tag. `docker-compose.yml` names the exact version of its release, so an update never happens by accident. To use Docker Hub, set `KEEPORT_IMAGE=docker.io/madcoda9000/keeport` in `.env`.
+Tags: the exact version (`0.35.3`), the newest patch of a minor version (`0.32`), from 1.0 on the newest release of a major version (`1`), and `latest`. Pre-releases (e.g. `1.1.0-rc.1`) only get their exact tag. `docker-compose.yml` names the exact version of its release, so an update never happens by accident. To use Docker Hub, set `KEEPORT_IMAGE=docker.io/madcoda9000/keeport` in `.env`.
 
 **Verify an image.** GitHub keeps a signed record of the commit and workflow each image was built from. With the [GitHub CLI](https://cli.github.com/):
 
 ```bash
-gh attestation verify oci://ghcr.io/madcoda9000/keeport:0.35.2 -R madcoda9000/KeePort
+gh attestation verify oci://ghcr.io/madcoda9000/keeport:0.35.3 -R madcoda9000/KeePort
 ```
 
 The digest is the same on both registries, so the check also covers the Docker Hub image.
@@ -731,12 +731,13 @@ The digest is the same on both registries, so the check also covers the Docker H
 **Without `docker-compose.yml`** (e.g. `docker run`, Portainer, Unraid or the Synology Container Manager wizard), set the admin port yourself. *Since 0.35.1*, KeePort does not start without one and says so in the log (`KeePort cannot start: no admin port is set`), because the admin console would otherwise answer on the web vault's port:
 
 ```bash
-docker run -d --name keeport -p 8080:8080 -p 192.168.1.20:8081:8081 -v /volume1/docker/keeport-data:/data \
+docker run -d --name keeport --restart unless-stopped --cap-drop ALL --security-opt no-new-privileges:true \
+  -p 8080:8080 -p 192.168.1.20:8081:8081 -v /volume1/docker/keeport-data:/data \
   -e KeePort__AdminPorts__0=8081 -e ASPNETCORE_URLS="http://+:8080;http://+:8081" \
-  ghcr.io/madcoda9000/keeport:0.35.2
+  ghcr.io/madcoda9000/keeport:0.35.3
 ```
 
-Publish the admin port only on an address of your local network or VPN ([who can reach it](#who-can-reach-the-admin-console)).
+Publish the admin port only on an address of your local network or VPN ([who can reach it](#who-can-reach-the-admin-console)). KeePort runs as UID 1000, needs no Linux capabilities and cannot change its own program files; *since 0.35.3* `docker-compose.yml` also drops all capabilities and sets `no-new-privileges`, as in the example.
 
 **Build it yourself.** With the full source code (release archive or `git clone`), `docker compose up -d --build` builds the image from the `Dockerfile` instead of downloading it; the update script does the same with `BUILD=1`.
 
@@ -776,7 +777,7 @@ One file `keeport-backup-<date>-<time>-v<version>.kpbak` with everything in `/da
 | `tls/` | The admin console's self-signed certificate |
 | `keys/` | The key that encrypts the stored SMTP password and the authenticator app secrets |
 
-KeePort copies the database with SQLite's online backup and reads the vault files while no vault can be saved (saves wait a moment, they do not fail), so the backup is one consistent state while KeePort keeps running. Half-uploaded WebDAV files are left out.
+KeePort copies the database with SQLite's online backup and reads the vault files while no vault can be saved (saves wait a moment, they do not fail), so the backup is one consistent state while KeePort keeps running. Half-uploaded WebDAV files are left out. *Since 0.35.3* this unencrypted copy is made in `/data/.backup-staging`, readable only by KeePort, and removed right after; only the encrypted `.kpbak` is written to the backup folder (older versions made the copy in the backup folder). The data volume therefore needs room for a second copy of the vaults while a backup runs.
 
 **Encryption:** the file is gzip-compressed and encrypted with AES-256-GCM in blocks; a random key per backup is wrapped with a key derived from the passphrase with Argon2id (64 MiB, 3 passes). Every block is bound to its position and to the file's header, so a changed, removed, reordered or cut-off block is detected. The readable header names only the format, the date, the KeePort version and the key ID — no users, vaults or paths.
 
@@ -788,7 +789,7 @@ KeePort copies the database with SQLite's online backup and reads the vault file
 
 **Admin → Settings → Backups → Restore** next to a backup, or **Upload backup** for a `.kpbak` file from elsewhere (e.g. from another server or your Hyper Backup copy). For a backup made with another passphrase, KeePort asks for it.
 
-KeePort then decrypts and checks the backup and shows **what would change**, without changing anything yet:
+KeePort then decrypts and checks the backup and shows **what would change**, without changing anything yet. *Since 0.35.3* it also refuses a backup whose contents KeePort would never write (file names outside the vault folder, SQL triggers, foreign key files), that has more than 200,000 files, needs a key derivation above 256 MiB or 10 passes, or does not fit on the data volume with 512 MiB to spare.
 
 - **Accounts:** added, different (role, e-mail, password, two-factor sign-in, passkeys, app passwords, permissions) or only present now.
 - **Vaults:** revision and last change now and in the backup; a vault that was changed after the backup is marked *Newer now*.
@@ -802,7 +803,7 @@ Then choose:
 
 Your own account is never overwritten: its password, two-factor sign-in and passkeys stay. An account with the same name in the backup is not restored; its vault permissions and app passwords go to your account.
 
-After you confirm with your account password, KeePort backs up the current state (trigger *Before a restore*), **restarts** and applies the restore before it serves anything again; this takes about a minute. The `restart: unless-stopped` in `docker-compose.yml` starts the container again — if you run KeePort without a restart policy, start it yourself. Everyone except you is signed out, KeePass apps keep working with their app passwords, and administrators get an e-mail. After a complete restore the previous state stays in `/data/.before-restore-<time>` for 7 days. If applying fails, the previous state is kept and the reason is in the container log, the audit log and the e-mail.
+After you confirm with your account password, KeePort backs up the current state (trigger *Before a restore*), **restarts** and applies the restore before it serves anything again; this takes about a minute. The `restart: unless-stopped` in `docker-compose.yml` starts the container again — if you run KeePort without a restart policy, start it yourself. Everyone except you is signed out, KeePass apps keep working with their app passwords, and administrators get an e-mail. After a complete restore the previous state stays in `/data/.before-restore-<time>` for 7 days. If applying fails, the previous state is kept and the reason is in the container log, the audit log and the e-mail. *Since 0.35.3*, if KeePort stops in the moment it swaps the data (power cut, killed container), the next start puts the previous state back and says so in the log; start the restore again.
 
 **Moving to a new server or starting over:** install KeePort as usual, with the same `KEEPORT_BACKUP_PASSPHRASE` (or enter it in the wizard) and the backup folder mounted or the backup file at hand. Create the administrator with the setup token; the dashboard then offers **Restore from a backup**. A backup can only be restored by a KeePort of the same or a newer version.
 

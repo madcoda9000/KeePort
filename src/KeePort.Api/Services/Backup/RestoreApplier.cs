@@ -73,6 +73,12 @@ public static class RestoreApplier
     /// <summary>The prefix of the folders that keep the state before a complete restore.</summary>
     public const string BeforePrefix = ".before-restore-";
 
+    /// <summary>
+    /// The file that names the previous state while a complete restore swaps the data. If KeePort stops in that moment,
+    /// the next start puts the previous state back instead of starting with half the data.
+    /// </summary>
+    public const string SwapMarker = "swapping";
+
     /// <summary>The exit code with which KeePort ends to apply a restore; Docker then starts it again.</summary>
     public const int RestartExitCode = 75;
 
@@ -90,6 +96,7 @@ public static class RestoreApplier
     public static void ApplyPending(IConfiguration configuration, string dataDir, TextWriter log)
     {
         var work = Path.Combine(dataDir, WorkFolder);
+        RecoverInterruptedSwap(dataDir, work, log);
         var marker = Path.Combine(work, PendingMarker);
         if (!File.Exists(marker))
         {
@@ -156,6 +163,39 @@ public static class RestoreApplier
         File.WriteAllText(Path.Combine(work, ResultFile), JsonSerializer.Serialize(result, Json));
     }
 
+    /// <summary>
+    /// Puts the previous state back when KeePort stopped while a complete restore swapped the data (power cut, killed
+    /// container): every data item still in the before-restore folder goes back, replacing what was moved in.
+    /// </summary>
+    /// <param name="dataDir">The data directory.</param>
+    /// <param name="work">The restore folder.</param>
+    /// <param name="log">Where to write what happened.</param>
+    private static void RecoverInterruptedSwap(string dataDir, string work, TextWriter log)
+    {
+        var marker = Path.Combine(work, SwapMarker);
+        if (!File.Exists(marker))
+        {
+            return;
+        }
+        var name = File.ReadAllText(marker).Trim();
+        var before = Path.Combine(dataDir, name);
+        if (name.StartsWith(BeforePrefix, StringComparison.Ordinal) && !name.Contains('/') && !name.Contains('\\') && Directory.Exists(before))
+        {
+            SqliteConnection.ClearAllPools();
+            foreach (var item in DataItems)
+            {
+                var saved = Path.Combine(before, item);
+                if (File.Exists(saved) || Directory.Exists(saved))
+                {
+                    TryDeletePath(Path.Combine(dataDir, item));
+                    Move(saved, Path.Combine(dataDir, item));
+                }
+            }
+            Write(log, LogLevel.Warning, "A complete restore was interrupted while it swapped the data. The previous state was put back; start the restore again.");
+        }
+        File.Delete(marker);
+    }
+
     // ---------------------------------------------------------------- complete restore
 
     /// <summary>
@@ -172,8 +212,10 @@ public static class RestoreApplier
         Directory.CreateDirectory(before);
         SqliteConnection.ClearAllPools();
         var moved = new List<string>();
+        var swapMarker = Path.Combine(dataDir, WorkFolder, SwapMarker);
         try
         {
+            File.WriteAllText(swapMarker, Path.GetFileName(before));
             foreach (var item in DataItems)
             {
                 if (Move(Path.Combine(dataDir, item), Path.Combine(before, item)))
@@ -185,6 +227,8 @@ public static class RestoreApplier
             {
                 Move(Path.Combine(restored, item), Path.Combine(dataDir, item));
             }
+            // The swap is complete; from here on, errors are handled below and a stop leaves the restored data in place.
+            File.Delete(swapMarker);
             Directory.CreateDirectory(Path.Combine(dataDir, "vault"));
             MergeKeys(Path.Combine(before, "keys"), Path.Combine(dataDir, "keys"));
             Migrate(configuration, dataDir);
@@ -228,6 +272,7 @@ public static class RestoreApplier
                 Move(Path.Combine(before, item), Path.Combine(dataDir, item));
             }
             TryDeleteDirectory(before);
+            TryDeletePath(swapMarker);
             throw;
         }
     }

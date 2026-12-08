@@ -43,6 +43,52 @@ public sealed record BackupManifest(
 /// </summary>
 public static class BackupArchive
 {
+    /// <summary>The most files a backup may hold; KeePort writes a few per vault and version.</summary>
+    public const int MaxFiles = 200_000;
+
+    /// <summary>
+    /// Refuses to unpack a backup that has too many files or does not fit on the disk with 512 MiB to spare: unpacking
+    /// goes to the data volume, and a full disk would stop the running KeePort. Sizes come from the manifest; each file
+    /// is checked against its size while it is written.
+    /// </summary>
+    /// <param name="manifest">The manifest.</param>
+    /// <param name="targetDir">Where the files go.</param>
+    /// <exception cref="BackupCorruptException">The backup does not fit.</exception>
+    private static void CheckSpace(BackupManifest manifest, string targetDir)
+    {
+        if (manifest.Files.Count > MaxFiles)
+        {
+            throw new BackupCorruptException($"The backup lists {manifest.Files.Count} files; at most {MaxFiles} are allowed.");
+        }
+        long total = 0;
+        foreach (var file in manifest.Files)
+        {
+            if (file.Size < 0)
+            {
+                throw new BackupCorruptException("The backup lists a file with a negative size.");
+            }
+            total += file.Size;
+            if (total < 0)
+            {
+                throw new BackupCorruptException("The backup lists more data than any disk holds.");
+            }
+        }
+        long free;
+        try
+        {
+            free = new DriveInfo(Path.GetFullPath(targetDir)).AvailableFreeSpace;
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
+        {
+            return;
+        }
+        const long Reserve = 512L * 1024 * 1024;
+        if (total > free - Reserve)
+        {
+            throw new BackupCorruptException($"The backup needs {total / (1024 * 1024)} MiB, but only {Math.Max(0, free - Reserve) / (1024 * 1024)} MiB are free on the data volume (512 MiB are kept free).");
+        }
+    }
+
     /// <summary>The name of the manifest inside the archive.</summary>
     public const string ManifestName = "manifest.json";
 
@@ -138,6 +184,10 @@ public static class BackupArchive
             {
                 throw new BackupCorruptException("The table of contents of the backup is damaged.");
             }
+            if (targetDir is not null)
+            {
+                CheckSpace(manifest, targetDir);
+            }
             var expected = new Dictionary<string, BackupManifestFile>(StringComparer.Ordinal);
             foreach (var file in manifest.Files)
             {
@@ -220,7 +270,13 @@ public static class BackupArchive
     {
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        await using var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
+        if (!OperatingSystem.IsWindows())
+        {
+            // Everything from a backup is only for KeePort: the TLS key and the data-protection keys most of all.
+            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        }
+        await using var output = new FileStream(target, options);
         var buffer = new byte[81920];
         int read;
         while ((read = await data.ReadAsync(buffer, cancellationToken)) > 0)

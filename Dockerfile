@@ -68,7 +68,8 @@ COPY --from=rootfs /rootfs/usr/share/zoneinfo /usr/share/zoneinfo
 COPY --from=rootfs --chown=1000:1000 /rootfs/data /data
 COPY --from=rootfs --chown=1000:1000 /rootfs/backups /backups
 COPY --from=rootfs --chown=1000:1000 /rootfs/home/keeport /home/keeport
-COPY --from=api-build --chown=1000:1000 /app/publish /app
+# The program belongs to root: KeePort (UID 1000) can read it but not change it.
+COPY --from=api-build /app/publish /app
 WORKDIR /app
 # ASPNETCORE_HTTP_PORTS from the base image is emptied, so ASP.NET Core does not warn that ASPNETCORE_URLS overrides it.
 ENV ASPNETCORE_URLS=http://+:8080 \

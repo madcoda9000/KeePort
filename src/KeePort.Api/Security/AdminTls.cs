@@ -59,6 +59,18 @@ public static partial class AdminTls
 
         if (File.Exists(path))
         {
+            if (!OperatingSystem.IsWindows())
+            {
+                // A certificate restored by an older version may be readable by everyone; the private key is in it.
+                try
+                {
+                    File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // Not our file to change; it is still used.
+                }
+            }
             try
             {
                 var existing = Load(File.ReadAllBytes(path));

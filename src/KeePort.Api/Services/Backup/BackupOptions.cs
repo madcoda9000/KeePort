@@ -31,7 +31,9 @@ public sealed class BackupOptions
     public BackupOptions(IConfiguration configuration)
     {
         Directory = configuration["KeePort:BackupDir"] is { Length: > 0 } dir ? dir : "/backups";
-        var kdfMemory = int.TryParse(configuration["KeePort:BackupKdfMemoryKiB"], out var memory) && memory >= 8 ? memory : BackupFile.DefaultKdf.MemoryKiB;
+        var kdfMemory = int.TryParse(configuration["KeePort:BackupKdfMemoryKiB"], out var memory) && memory >= 8
+            ? Math.Min(memory, BackupFile.MaxKdf.MemoryKiB)
+            : BackupFile.DefaultKdf.MemoryKiB;
         Kdf = (kdfMemory, BackupFile.DefaultKdf.Iterations, BackupFile.DefaultKdf.Parallelism);
 
         var file = configuration["KeePort:BackupPassphraseFile"]?.Trim();
@@ -62,7 +64,7 @@ public sealed class BackupOptions
     /// <summary>The folder for backups inside the container, normally /backups.</summary>
     public string Directory { get; }
 
-    /// <summary>The folder for uploaded backups, which the retention never deletes.</summary>
+    /// <summary>The folder for uploaded backups; they are deleted 7 days after the upload, not by the retention.</summary>
     public string UploadDirectory => Path.Combine(Directory, "uploaded");
 
     /// <summary>Whether a passphrase is configured and usable.</summary>

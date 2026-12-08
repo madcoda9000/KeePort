@@ -104,6 +104,7 @@ public sealed class RestoreService(
             {
                 throw new RestoreException("damaged", "The backup holds no database.");
             }
+            RestoreCheck.Validate(dataDir);
             Migrate(dataDir);
             await File.WriteAllTextAsync(Path.Combine(tokenDir, "manifest.json"), JsonSerializer.Serialize(manifest, Json), cancellationToken);
             await File.WriteAllTextAsync(Path.Combine(tokenDir, "meta.json"), JsonSerializer.Serialize(new RestoreMeta(fileName, header.CreatedAt, actor.Id), Json), cancellationToken);
@@ -113,6 +114,11 @@ public sealed class RestoreService(
                 details: $"Backup of {header.CreatedAt:yyyy-MM-dd HH:mm} UTC, KeePort {header.KeePortVersion}");
             logger.LogInformation("Restore of {File} prepared by {User}.", LogText.Clean(fileName), actor.Username);
             return preview;
+        }
+        catch (KeePort.Api.Data.DataTooNewException)
+        {
+            TryDelete(tokenDir);
+            throw new RestoreException("newer_version", "The backup's database is from a newer KeePort. Update KeePort first.");
         }
         catch (Exception ex) when (ex is BackupCorruptException or IOException or UnauthorizedAccessException or InvalidOperationException or Microsoft.Data.Sqlite.SqliteException)
         {
@@ -203,9 +209,14 @@ public sealed class RestoreService(
     /// <param name="actor">The signed-in administrator.</param>
     public void Discard(string token, UserRecord actor)
     {
-        if (FindPreparedDir(token) is { } tokenDir)
+        try
         {
-            TryDelete(tokenDir);
+            // Only the administrator who prepared it can discard it, like every other step of a prepared restore.
+            TryDelete(PreparedDir(token, actor));
+        }
+        catch (RestoreException)
+        {
+            // Gone already, or someone else's: nothing to do.
         }
     }
 

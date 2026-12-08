@@ -4,10 +4,13 @@ services:
   keeport:
     # The ready-made image of this release. "docker compose up -d" downloads it; "docker compose up -d --build"
     # builds it from this folder instead (needs the full source code). KEEPORT_IMAGE switches to Docker Hub.
-    image: ${KEEPORT_IMAGE:-ghcr.io/madcoda9000/keeport}:${KEEPORT_VERSION:-0.35.2}
+    image: ${KEEPORT_IMAGE:-ghcr.io/madcoda9000/keeport}:${KEEPORT_VERSION:-0.35.3}
     build: .
     container_name: keeport
     restart: unless-stopped
+    # KeePort needs no Linux capabilities and never gains new privileges (it runs as UID 1000 on ports above 1024).
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     environment:
       ASPNETCORE_URLS: http://+:8080;http://+:8081
       KeePort__DataDir: /data

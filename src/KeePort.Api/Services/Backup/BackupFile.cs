@@ -81,8 +81,11 @@ public static class BackupFile
     /// <summary>The Argon2id cost used for new backups: 64 MiB, 3 passes, 4 lanes.</summary>
     public static readonly (int MemoryKiB, int Iterations, int Parallelism) DefaultKdf = (64 * 1024, 3, 4);
 
-    /// <summary>Upper limits for the cost read from a file, so a crafted file cannot exhaust the server.</summary>
-    private static readonly (int MemoryKiB, int Iterations, int Parallelism) MaxKdf = (1024 * 1024, 20, 16);
+    /// <summary>
+    /// Upper limits for the cost read from a file, so a crafted file cannot exhaust the server: 256 MiB, 10 passes and 8
+    /// lanes, four times what KeePort writes. A small NAS stays responsive while a foreign upload is checked.
+    /// </summary>
+    public static readonly (int MemoryKiB, int Iterations, int Parallelism) MaxKdf = (256 * 1024, 10, 8);
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
