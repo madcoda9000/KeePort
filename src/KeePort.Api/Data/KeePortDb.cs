@@ -32,7 +32,7 @@ public sealed partial class KeePortDb : IDisposable
     /// <c>DatabaseLayoutMatchesTheSchemaVersion</c> fails until it is raised. An older KeePort refuses to start on data
     /// of a newer layout instead of running on columns it does not know.
     /// </summary>
-    public const int SchemaVersion = 1;
+    public const int SchemaVersion = 2;
 
     /// <summary>The app_state key with the database layout version.</summary>
     private const string SchemaVersionKey = "schema_version";

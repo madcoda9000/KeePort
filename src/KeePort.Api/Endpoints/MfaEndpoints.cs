@@ -43,6 +43,15 @@ public static class MfaEndpoints
             {
                 return Expired();
             }
+            if (mfa.AccountLocked(user.Id))
+            {
+                // Checked before the code, so a locked account gives no hint whether a guess was right.
+                return AccountLocked();
+            }
+            if (!mfa.BeginAttempt(pending))
+            {
+                return Results.Json(new ErrorResponse("mfa_too_many_attempts", "Too many wrong codes. Sign in again."), statusCode: StatusCodes.Status401Unauthorized);
+            }
             var method = request.Method ?? string.Empty;
             var result = mfa.Check(user, method, request.Code);
             if (result == MfaCheck.Valid)
@@ -60,7 +69,8 @@ public static class MfaEndpoints
             {
                 return Results.Json(new ErrorResponse("mfa_method_unavailable", "This method is not available for your account."), statusCode: StatusCodes.Status400BadRequest);
             }
-            var stillValid = mfa.CountFailure(pending);
+            mfa.RecordAccountFailure(user.Id);
+            var stillValid = !mfa.EndFailedAttempt(pending);
             AuthEndpoints.RecordFailedLogin(context, db, audit, role, user, user.Username, method switch
             {
                 MfaMethods.Totp => "Wrong code from the authenticator app",
@@ -188,9 +198,14 @@ public static class MfaEndpoints
             {
                 return ruleError;
             }
+            if (mfa.AccountLocked(user.Id))
+            {
+                return AccountLocked();
+            }
             var method = request.Method == MfaMethods.Recovery ? MfaMethods.Recovery : MfaMethods.Totp;
             if (mfa.Check(user, method, request.Code) != MfaCheck.Valid)
             {
+                mfa.RecordAccountFailure(user.Id);
                 return Results.Json(new ErrorResponse("wrong_code", "The code is wrong."), statusCode: StatusCodes.Status400BadRequest);
             }
             mfa.Disable(user, MfaMethods.Totp);
@@ -418,6 +433,10 @@ public static class MfaEndpoints
         return new MfaStatusDto(user.MfaTotpEnabledAt, user.MfaEmailEnabledAt, mfa.EmailAllowed(user.Role, settings), user.EmailVerifiedAt is not null,
             mfa.RecoveryCodesLeft(user.Id), mfa.Required(user.Role, settings), mfa.IsActive(user, settings), mfa.Passkeys(user.Id));
     }
+
+    /// <summary>The answer while an account has had too many wrong second-factor codes.</summary>
+    internal static IResult AccountLocked()
+        => Results.Json(new ErrorResponse("mfa_locked", "Too many wrong codes for this account. Wait 15 minutes, then try again."), statusCode: StatusCodes.Status429TooManyRequests);
 
     /// <summary>The answer for an unknown, expired or used-up pending sign-in.</summary>
     internal static IResult Expired()

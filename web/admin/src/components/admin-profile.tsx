@@ -43,11 +43,13 @@ export function AdminProfile({ user, onUpdate }: { user: User; onUpdate: (user: 
    */
   async function handleEmail(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const email = String(new FormData(event.currentTarget).get('email') ?? '').trim();
+    const form = new FormData(event.currentTarget);
+    const email = String(form.get('email') ?? '').trim();
+    const currentPassword = String(form.get('currentPassword') ?? '');
     setBusy('email');
     setMessage(null);
     try {
-      onUpdate(await api.updateEmail(email));
+      onUpdate(await api.updateEmail(email, currentPassword));
       setMessage({ kind: 'notice', text: t('emailSaved') });
     } catch (error) {
       setMessage({ kind: 'error', text: error instanceof Error ? error.message : t('emailFailed') });
@@ -188,6 +190,11 @@ export function AdminProfile({ user, onUpdate }: { user: User; onUpdate: (user: 
                     <Field>
                       <FieldLabel htmlFor="admin-profile-email">{t('email')}</FieldLabel>
                       <Input id="admin-profile-email" name="email" type="email" autoComplete="email" defaultValue={user.email ?? ''} maxLength={254} required />
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="admin-profile-email-password">{t('currentPassword')}</FieldLabel>
+                      <Input id="admin-profile-email-password" name="currentPassword" type="password" autoComplete="current-password" aria-describedby="admin-profile-email-password-help" />
+                      <FieldDescription id="admin-profile-email-password-help">{t('emailPasswordHelp')}</FieldDescription>
                     </Field>
                     <Button type="submit" variant="outline" className="justify-self-start" disabled={busy !== null}>
                       {busy === 'email' ? t('saving') : t('saveEmail')}

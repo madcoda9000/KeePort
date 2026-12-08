@@ -18,6 +18,12 @@ public sealed class SessionService
     private readonly KeePortDb _db;
     private readonly TimeSpan _sessionLifetime;
 
+    /// <summary>
+    /// How long a session lasts at most, however often it is used. A copied session cookie stops working after this,
+    /// and the account signs in again.
+    /// </summary>
+    public static readonly TimeSpan MaxSessionAge = TimeSpan.FromDays(7);
+
     /// <summary>Initializes session storage and reads the configured session lifetime.</summary>
     /// <param name="db">The SQLite store for KeePort metadata.</param>
     /// <param name="configuration">The application configuration containing the session lifetime.</param>
@@ -67,18 +73,19 @@ public sealed class SessionService
         }
 
         var session = _db.GetSessionByTokenHash(HashToken(token, role));
-        if (session?.User is null || session.User.Role != role || session.User.Disabled || session.ExpiresAt <= DateTimeOffset.UtcNow)
+        var now = DateTimeOffset.UtcNow;
+        var latestEnd = session is null ? now : session.CreatedAt + MaxSessionAge;
+        if (session?.User is null || session.User.Role != role || session.User.Disabled || session.ExpiresAt <= now || latestEnd <= now)
         {
             return null;
         }
 
-        var now = DateTimeOffset.UtcNow;
         var shouldTouch = session.LastSeenAt is null || now - session.LastSeenAt.Value > TimeSpan.FromMinutes(5);
         var remaining = session.ExpiresAt - now;
         var shouldExtend = remaining < TimeSpan.FromTicks(_sessionLifetime.Ticks / 2);
         if (shouldTouch || shouldExtend)
         {
-            var expiresAt = shouldExtend ? now.Add(_sessionLifetime) : session.ExpiresAt;
+            var expiresAt = shouldExtend ? Min(now.Add(_sessionLifetime), latestEnd) : session.ExpiresAt;
             _db.TouchSession(session.Id, now, expiresAt);
             session = session with { LastSeenAt = now, ExpiresAt = expiresAt };
         }
@@ -159,4 +166,9 @@ public sealed class SessionService
         };
         return new ClaimsPrincipal(new ClaimsIdentity(claims, "KeePortSession"));
     }
+
+    /// <summary>The earlier of two times.</summary>
+    /// <param name="a">One time.</param>
+    /// <param name="b">The other time.</param>
+    private static DateTimeOffset Min(DateTimeOffset a, DateTimeOffset b) => a <= b ? a : b;
 }

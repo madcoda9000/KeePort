@@ -271,8 +271,9 @@ public sealed partial class KeePortDb
         using var connection = Open();
         connection.Open();
         using var transaction = connection.BeginTransaction();
-        Execute(connection, transaction, "DELETE FROM account_tokens WHERE user_id = @userId AND purpose = @purpose AND used_at IS NULL;",
-            new SqliteParameter("@userId", userId), new SqliteParameter("@purpose", purpose));
+        // Older tokens are marked as used rather than deleted, so they still count for the limits per hour.
+        Execute(connection, transaction, "UPDATE account_tokens SET used_at = @now WHERE user_id = @userId AND purpose = @purpose AND used_at IS NULL;",
+            new SqliteParameter("@userId", userId), new SqliteParameter("@purpose", purpose), new SqliteParameter("@now", DateTimeOffset.UtcNow.ToString("O")));
         Execute(connection, transaction, """
             INSERT INTO account_tokens (token_hash, user_id, purpose, email, created_at, expires_at)
             VALUES (@hash, @userId, @purpose, @email, @now, @expires);

@@ -241,6 +241,12 @@ public static class AdminEndpoints
             }
 
             db.UpdateUserRoleAndDisabled(target.Id, role, disabled);
+            if ((disabled && !target.Disabled) || role != target.Role)
+            {
+                // Old sessions and pending sign-ins must not come back when the account is enabled or its role restored.
+                db.DeleteSessionsForUser(target.Id);
+                db.DeleteMfaPendingForUser(target.Id);
+            }
             if (request.Password is not null)
             {
                 db.UpdateUserPassword(target.Id, hasher.Hash(request.Password));

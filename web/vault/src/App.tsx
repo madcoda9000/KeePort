@@ -1426,11 +1426,13 @@ export default function App() {
    */
   async function handleSaveEmail(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const email = String(new FormData(event.currentTarget).get('email') ?? '').trim();
+    const form = new FormData(event.currentTarget);
+    const email = String(form.get('email') ?? '').trim();
+    const currentPassword = String(form.get('currentPassword') ?? '');
     setBusy('email');
     setProfileMessage(null);
     try {
-      setUser(await api.updateEmail(email));
+      setUser(await api.updateEmail(email, currentPassword));
       setProfileMessage({ kind: 'notice', text: tProfile('emailSaved') });
     } catch (error) {
       setProfileMessage({ kind: 'error', text: errorText(error, tProfile('emailFailed')) });
@@ -2057,6 +2059,18 @@ export default function App() {
                         defaultValue={user.email ?? ''}
                         required
                       />
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="profile-email-password">{tProfile('currentPassword')}</FieldLabel>
+                      <Input
+                        key={user.email}
+                        id="profile-email-password"
+                        name="currentPassword"
+                        type="password"
+                        autoComplete="current-password"
+                        aria-describedby="profile-email-password-help"
+                      />
+                      <FieldDescription id="profile-email-password-help">{tProfile('emailPasswordHelp')}</FieldDescription>
                     </Field>
                     <Button type="submit" size="sm" className="justify-self-start" disabled={busy !== null}>
                       {busy === 'email' ? tProfile('saving') : tProfile('saveEmail')}

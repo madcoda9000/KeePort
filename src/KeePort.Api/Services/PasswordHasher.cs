@@ -22,6 +22,25 @@ public sealed class PasswordHasher
         return $"argon2id$v={Version}$m={MemoryKiB},t={Iterations},p={Parallelism}${Base64Url(salt)}${Base64Url(hash)}";
     }
 
+    private readonly Lazy<string> _dummyHash;
+
+    /// <summary>Creates the hasher; the hash for unknown accounts is made on first use.</summary>
+    public PasswordHasher()
+    {
+        _dummyHash = new Lazy<string>(/* A hash nobody knows the password of. */ () => Hash(Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))));
+    }
+
+    /// <summary>
+    /// Takes as long as checking a real password, for sign-ins with an unknown, disabled or wrong-role account, so the
+    /// response time does not tell which usernames exist. Always returns false.
+    /// </summary>
+    /// <param name="password">The password that was entered.</param>
+    public bool VerifyNothing(string password)
+    {
+        _ = Verify(password, _dummyHash.Value);
+        return false;
+    }
+
     /// <summary>Reads the stored Argon2id parameters and checks the resulting hash in constant time.</summary>
     /// <param name="password">The plaintext password to hash or verify.</param>
     /// <param name="encoded">The stored Argon2id hash and its encoded work parameters.</param>

@@ -115,4 +115,16 @@ public class TrustedProxyListTests
         Assert.Equal("fd00::5", ClientIp.Format(IPAddress.Parse("fd00::5")));
         Assert.Null(ClientIp.Format(null));
     }
+
+    /// <summary>IPv6 clients share one quota per /64 network; IPv4 and loopback count per address.</summary>
+    [Fact]
+    public void Rate_Limit_Key_Groups_IPv6_By_64_Network()
+    {
+        Assert.Equal("2001:db8:1:2::/64", ClientIp.RateLimitKey(IPAddress.Parse("2001:db8:1:2:aaaa:bbbb:cccc:dddd")));
+        Assert.Equal(ClientIp.RateLimitKey(IPAddress.Parse("2001:db8:1:2::1")), ClientIp.RateLimitKey(IPAddress.Parse("2001:db8:1:2:ffff::9")));
+        Assert.NotEqual(ClientIp.RateLimitKey(IPAddress.Parse("2001:db8:1:2::1")), ClientIp.RateLimitKey(IPAddress.Parse("2001:db8:1:3::1")));
+        Assert.Equal("192.168.1.5", ClientIp.RateLimitKey(IPAddress.Parse("::ffff:192.168.1.5")));
+        Assert.Equal("::1", ClientIp.RateLimitKey(IPAddress.IPv6Loopback));
+        Assert.Equal("unknown", ClientIp.RateLimitKey(null));
+    }
 }

@@ -34,6 +34,14 @@ public sealed partial class KeePortDb
 
             CREATE INDEX IF NOT EXISTS idx_mfa_recovery_codes_user ON mfa_recovery_codes(user_id);
 
+            CREATE TABLE IF NOT EXISTS mfa_failures (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                occurred_at TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_mfa_failures_user ON mfa_failures(user_id, occurred_at);
+
             CREATE TABLE IF NOT EXISTS mfa_pending (
                 token_hash TEXT PRIMARY KEY,
                 user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -239,7 +247,7 @@ public sealed partial class KeePortDb
             : null;
     }
 
-    /// <summary>Counts a wrong code against a pending sign-in and returns the new number of attempts.</summary>
+    /// <summary>Counts an attempt against a pending sign-in and returns the new number of attempts (0 if it is gone).</summary>
     /// <param name="tokenHash">The SHA-256 of the token.</param>
     public int CountMfaAttempt(string tokenHash)
     {
@@ -249,6 +257,42 @@ public sealed partial class KeePortDb
         command.CommandText = "UPDATE mfa_pending SET attempts = attempts + 1 WHERE token_hash = @hash RETURNING attempts;";
         command.Parameters.AddWithValue("@hash", tokenHash);
         return Convert.ToInt32(command.ExecuteScalar() ?? 0, CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>Records a wrong second-factor code for an account and removes records older than the window.</summary>
+    /// <param name="userId">The account.</param>
+    /// <param name="now">The current time.</param>
+    /// <param name="window">How long a failure counts.</param>
+    public void RecordMfaFailure(string userId, DateTimeOffset now, TimeSpan window)
+    {
+        using var connection = Open();
+        connection.Open();
+        Execute(connection, "DELETE FROM mfa_failures WHERE occurred_at < @old;", new SqliteParameter("@old", (now - window).ToString("O")));
+        Execute(connection, "INSERT INTO mfa_failures (user_id, occurred_at) VALUES (@userId, @now);",
+            new SqliteParameter("@userId", userId), new SqliteParameter("@now", now.ToString("O")));
+    }
+
+    /// <summary>Counts an account's wrong second-factor codes since a time.</summary>
+    /// <param name="userId">The account.</param>
+    /// <param name="since">The start of the window.</param>
+    public int CountMfaFailures(string userId, DateTimeOffset since)
+    {
+        using var connection = Open();
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT COUNT(*) FROM mfa_failures WHERE user_id = @userId AND occurred_at >= @since;";
+        command.Parameters.AddWithValue("@userId", userId);
+        command.Parameters.AddWithValue("@since", since.ToString("O"));
+        return Convert.ToInt32(command.ExecuteScalar() ?? 0, CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>Removes every pending sign-in of an account, e.g. when it is disabled or its role changes.</summary>
+    /// <param name="userId">The account.</param>
+    public void DeleteMfaPendingForUser(string userId)
+    {
+        using var connection = Open();
+        connection.Open();
+        Execute(connection, "DELETE FROM mfa_pending WHERE user_id = @id;", new SqliteParameter("@id", userId));
     }
 
     /// <summary>Removes a pending sign-in, after it succeeded or failed too often.</summary>

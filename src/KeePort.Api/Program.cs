@@ -136,6 +136,12 @@ builder.Services.AddRateLimiter(options =>
 // The admin console is served over HTTPS with a self-signed certificate by default, so browsers allow
 // creating vaults (Web Crypto API) without a reverse proxy. KEEPORT_ADMIN_HTTPS=false keeps plain HTTP.
 var adminPorts = builder.Configuration.GetSection("KeePort:AdminPorts").Get<int[]>() ?? [];
+// Without its own port the admin console would answer on the web vault's port, which is often on the internet.
+if (AdminPortCheck.Problem(adminPorts) is { } adminPortProblem)
+{
+    Console.Error.WriteLine($"KeePort cannot start: {adminPortProblem}");
+    Environment.Exit(1);
+}
 bool adminHttps;
 try
 {
@@ -251,6 +257,7 @@ trustedProxies.ApplyTo(forwardedHeaders);
 app.UseForwardedHeaders(forwardedHeaders);
 app.UseForwardedHeaderDiagnostics();
 app.UseKeePortErrorLog();
+app.UseKeePortBodyLimits();
 
 // Sets security headers and chooses a content policy for the API or the frontend.
 // <param name="context">The current HTTP request and response context.</param>
@@ -366,13 +373,13 @@ app.Lifetime.ApplicationStopping.Register(() => startLogger.LogInformation("KeeP
 
 app.Run();
 
-// Creates a one-minute quota for each client address and settings revision.
+// Creates a one-minute quota for each client address (IPv6: per /64 network) and settings revision.
 // <param name="context">The current HTTP request and response context.</param>
 // <param name="limit">The requests allowed per client IP in a one-minute window.</param>
 // <param name="version">The policy revision used to separate old and new quota partitions.</param>
 static RateLimitPartition<(string, long)> PerIpLimit(HttpContext context, int limit, long version)
     => RateLimitPartition.GetFixedWindowLimiter(
-        (ClientIp.Format(context.Connection.RemoteIpAddress) ?? "unknown", version),
+        (ClientIp.RateLimitKey(context.Connection.RemoteIpAddress), version),
         // Configures the one-minute partition to reject requests instead of queueing them.
         // <param name="_">The partition key, unused because quota settings are already captured.</param>
         _ => new FixedWindowRateLimiterOptions { PermitLimit = limit, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 });

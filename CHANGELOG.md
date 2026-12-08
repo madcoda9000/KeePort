@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.35.1] - 2026-12-08
+
+First fixes from the security review before 1.0: sign-in, sessions and the start. No critical or high-severity problems were found; the full report follows with 1.0.
+
+### Security
+
+- **The admin port is required.** Started without `docker-compose.yml` (e.g. `docker run` or a container template) and without `KeePort__AdminPorts__0`, KeePort served the admin console, its sign-in and the first-run setup on the web vault's port, which is often reachable from the internet. KeePort now refuses to start and says how to set the admin port. With the release's `docker-compose.yml` nothing changes.
+- **Changing the e-mail address needs the current password.** Until now a session alone (e.g. a browser left open) was enough to set a new address, confirm it and take over the account with a password reset. The web vault and the admin console ask for the password next to the address.
+- **Wrong second-factor codes are limited per account:** ten wrong codes within 15 minutes lock the account's codes for 15 minutes. Before, every new sign-in with a known password gave five new attempts. Attempts on one pending sign-in are counted before the code is checked, so parallel requests no longer get more than five.
+- **Request limits count an IPv6 client per /64 network**, not per single address, which a client can change at will within its network.
+- **Sessions:** a session lasts at most 7 days, however often it is used. Changing your own password signs out all other browsers. Disabling an account or changing its role deletes its sessions and pending sign-ins, so they do not come back when the account is enabled again.
+- **Invitation links** sent again to an account with an authenticator app need a code from the app too, like a password reset.
+- **Usernames can no longer be told apart by the response time** of a failed sign-in (web vault, admin console and WebDAV): the password is checked for unknown accounts as well.
+- **The limit of three password-reset e-mails per hour (and five confirmation codes) works again.** Each new link replaced the previous one and removed it from the count.
+- **Requests without a file are limited to 1 MiB.** Until now every route, including the sign-in, accepted 200 MB; only vault files, WebDAV and backup uploads need that.
+
+### Changed
+
+- The deployment guide explains that `KEEPORT_TRUSTED_PROXIES=gateway` trusts everything that reaches the container through the gateway, and recommends `KEEPORT_HTTP_HOST_PORT=127.0.0.1:8080` when the reverse proxy runs on the same host.
+- The database layout version is now 2 (table for wrong second-factor codes).
+
 ## [0.35.0] - 2026-12-08
 
 ### Added
@@ -873,6 +894,7 @@ First beta release.
 - Login and setup share a configurable per-IP rate limit; session checks and sign-out are exempt. WebDAV has a separate configurable limit applied before authentication.
 - Admin accounts can only sign in to the Admin console; Vault and WebDAV require a separate user account. Admin sessions are scoped to the Admin API, so existing admins need to sign in again after updating.
 
+[0.35.1]: https://github.com/madcoda9000/KeePort/compare/v0.35.0...v0.35.1
 [0.35.0]: https://github.com/madcoda9000/KeePort/compare/v0.34.0...v0.35.0
 [0.34.0]: https://github.com/madcoda9000/KeePort/compare/v0.33.4...v0.34.0
 [0.33.4]: https://github.com/madcoda9000/KeePort/compare/v0.33.3...v0.33.4

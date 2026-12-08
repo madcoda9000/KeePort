@@ -167,7 +167,12 @@ public static class AuthEndpoints
         group.MapPost("/login", (LoginRequest request, KeePortDb db, PasswordHasher hasher, MfaService mfa, HttpContext context, AuditLog audit) =>
         {
             var user = db.GetUserByUsername(request.Username ?? string.Empty);
-            if (user is null || user.Role != role || user.Disabled || !hasher.Verify(request.Password ?? string.Empty, user.PasswordHash))
+            var password = request.Password ?? string.Empty;
+            // The password is checked for every account, real or not, so the response time does not reveal usernames.
+            var passwordOk = user is not null && user.Role == role && !user.Disabled
+                ? hasher.Verify(password, user.PasswordHash)
+                : hasher.VerifyNothing(password);
+            if (user is null || !passwordOk)
             {
                 var reason = user is null ? "Unknown username"
                     : user.Role != role ? (role == UserRole.Admin ? "Not an administrator account" : "Administrator account")
@@ -253,7 +258,10 @@ public static class AuthEndpoints
                 return Results.Json(new ErrorResponse("invalid_password", passwordError), statusCode: StatusCodes.Status400BadRequest);
             }
             db.UpdateUserPassword(user.Id, hasher.Hash(request.NewPassword));
-            audit.Record(context, AuditActions.PasswordChanged, targetType: "user", targetId: user.Id, targetName: user.Username);
+            // Other browsers are signed out, so a session someone else has stops working; this one stays.
+            db.DeleteSessionsForUser(user.Id, ApiAuth.GetSession(context)?.Id);
+            audit.Record(context, AuditActions.PasswordChanged, targetType: "user", targetId: user.Id, targetName: user.Username,
+                details: "Other sessions signed out");
             notifier.PasswordChanged(user, EmailTemplates.Kinds.PasswordChangedSelf);
             return Results.NoContent();
         });
@@ -371,7 +379,9 @@ public static class AuthEndpoints
     /// <param name="db">The SQLite store for KeePort metadata.</param>
     /// <param name="audit">The audit log that records the change.</param>
     /// <param name="notifier">Tells the previous address about the change.</param>
-    private static IResult UpdateEmail(UpdateEmailRequest request, HttpContext context, KeePortDb db, AuditLog audit, SecurityNotifier notifier)
+    /// <param name="hasher">Checks the current password, which a new address needs: otherwise a session alone could move
+    /// the account to another mailbox and take it over with a password reset.</param>
+    private static IResult UpdateEmail(UpdateEmailRequest request, HttpContext context, KeePortDb db, AuditLog audit, SecurityNotifier notifier, PasswordHasher hasher)
     {
         if (ApiAuth.RequireAuthenticated(context) is { } unauthorized)
         {
@@ -388,8 +398,15 @@ public static class AuthEndpoints
             // Otherwise anyone with a session could move the second factor to their own mailbox without the password.
             return Results.Json(new ErrorResponse("email_mfa_on", "Turn off sign-in codes by e-mail before you change your e-mail address."), statusCode: StatusCodes.Status409Conflict);
         }
+        var changed = !string.Equals(user.Email, email, StringComparison.OrdinalIgnoreCase);
+        if (changed && (string.IsNullOrEmpty(request.CurrentPassword) || !hasher.Verify(request.CurrentPassword, user.PasswordHash)))
+        {
+            audit.Record(context, AuditActions.EmailChanged, success: false, targetType: "user", targetId: user.Id, targetName: user.Username,
+                details: "Current password incorrect");
+            return Results.Json(new ErrorResponse("invalid_password", "Current password is incorrect."), statusCode: StatusCodes.Status403Forbidden);
+        }
         db.UpdateUserEmail(user.Id, email);
-        if (!string.Equals(user.Email, email, StringComparison.OrdinalIgnoreCase))
+        if (changed)
         {
             // A new address must be confirmed again; old codes stop working, and the old address hears about it.
             db.SetEmailVerified(user.Id, null);

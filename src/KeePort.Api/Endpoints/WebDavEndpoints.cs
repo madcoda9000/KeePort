@@ -638,6 +638,8 @@ public static class WebDavEndpoints
         var credential = db.GetWebDavCredentialByUsername(username);
         if (credential?.User is null || credential.User.Role != UserRole.User || credential.RevokedAt is not null || credential.User.Disabled)
         {
+            // As long as a real check, so the response time does not tell which app-password usernames exist.
+            hasher.VerifyNothing(password);
             return null;
         }
         if (!hasher.Verify(password, credential.PasswordHash))

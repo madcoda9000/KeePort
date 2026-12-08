@@ -193,6 +193,31 @@ public static class ClientIp
     /// <param name="address">The client address, if known.</param>
     public static string? Format(IPAddress? address)
         => address is null ? null : (address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address).ToString();
+
+    /// <summary>
+    /// The key a client's request quota is counted under: the IPv4 address, or the /64 network of an IPv6 address.
+    /// One home or server gets a whole /64 and can pick any address in it, so counting single IPv6 addresses would give
+    /// it practically unlimited attempts.
+    /// </summary>
+    /// <param name="address">The client address, if known.</param>
+    public static string RateLimitKey(IPAddress? address)
+    {
+        if (address is null)
+        {
+            return "unknown";
+        }
+        if (address.IsIPv4MappedToIPv6)
+        {
+            return address.MapToIPv4().ToString();
+        }
+        if (address.AddressFamily != System.Net.Sockets.AddressFamily.InterNetworkV6 || IPAddress.IsLoopback(address))
+        {
+            return address.ToString();
+        }
+        var bytes = address.GetAddressBytes();
+        Array.Clear(bytes, 8, 8);
+        return new IPAddress(bytes) + "/64";
+    }
 }
 
 /// <summary>Logs a hint when a request carries X-Forwarded-For from a sender that is not a trusted proxy.</summary>

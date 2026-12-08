@@ -40,9 +40,8 @@ public static class StartupReport
         {
             return false;
         }
-        var address = server.AdminPorts.Count > 0
-            ? $"{(server.AdminHttps ? "https" : "http")}://<this server>:{server.AdminPorts[0]}/admin"
-            : $"http://<this server>:{(server.VaultPorts.Count > 0 ? server.VaultPorts[0] : 8080)}/admin (creating vaults needs HTTPS: use a reverse proxy)";
+        // KeePort does not start without an admin port (AdminPortCheck).
+        var address = $"{(server.AdminHttps ? "https" : "http")}://<this server>:{server.AdminPorts[0]}/admin";
         logger.LogWarning("============================================================");
         logger.LogWarning("KeePort first-run setup: no administrator exists yet.");
         logger.LogWarning("1. Open {Address}", address);
@@ -64,11 +63,7 @@ public static class StartupReport
         {
             logger.LogInformation("Web vault and WebDAV: http on port {Ports}", string.Join(", ", server.VaultPorts));
         }
-        if (server.AdminPorts.Count == 0)
-        {
-            logger.LogInformation("Admin console: on the same port as the web vault");
-        }
-        else if (server.AdminHttps)
+        if (server.AdminHttps)
         {
             logger.LogInformation(
                 "Admin console: https on port {Ports} with a {State} self-signed certificate (SHA-256 fingerprint {Fingerprint}, valid until {NotAfter:yyyy-MM-dd}). Your browser asks once to accept it.",

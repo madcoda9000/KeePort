@@ -32,6 +32,8 @@ public partial class KeePortApiTests : IDisposable
         Directory.CreateDirectory(_dataDir);
         Environment.SetEnvironmentVariable("KeePort__DataDir", _dataDir);
         Environment.SetEnvironmentVariable("KeePort__CookieSecure", "false");
+        // The test server has no real ports (local port 0); KeePort refuses to start without an admin port.
+        Environment.SetEnvironmentVariable("KeePort__AdminPorts__0", "0");
         _factory = new WebApplicationFactory<Program>();
         _admin = _factory.CreateClient();
         _user = _factory.CreateClient();
@@ -45,6 +47,7 @@ public partial class KeePortApiTests : IDisposable
         _factory.Dispose();
         Environment.SetEnvironmentVariable("KeePort__DataDir", null);
         Environment.SetEnvironmentVariable("KeePort__CookieSecure", null);
+        Environment.SetEnvironmentVariable("KeePort__AdminPorts__0", null);
         try { Directory.Delete(_dataDir, recursive: true); } catch { /* best effort test cleanup */ }
     }
 
@@ -457,7 +460,11 @@ public partial class KeePortApiTests : IDisposable
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
         using var noCsrf = await SendAsync(_admin, HttpMethod.Put, $"{AdminAuthPath}/email", json: new { email });
         Assert.Equal(HttpStatusCode.Forbidden, noCsrf.StatusCode);
-        using var updated = await SendAsync(_admin, HttpMethod.Put, $"{AdminAuthPath}/email", json: new { email }, csrf: csrf);
+        using (var withoutPassword = await SendAsync(_admin, HttpMethod.Put, $"{AdminAuthPath}/email", json: new { email }, csrf: csrf))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, withoutPassword.StatusCode);
+        }
+        using var updated = await SendAsync(_admin, HttpMethod.Put, $"{AdminAuthPath}/email", json: new { email, currentPassword = AdminPassword }, csrf: csrf);
         updated.EnsureSuccessStatusCode();
         using var wrongPassword = await SendAsync(_admin, HttpMethod.Post, $"{AdminAuthPath}/change-password",
             json: new { currentPassword = "wrong", newPassword }, csrf: csrf);
@@ -498,7 +505,7 @@ public partial class KeePortApiTests : IDisposable
         const string url = "/api/auth/email";
         var csrf = await SetupAdminAsync(_admin);
         await CreateUserAsync(_admin, csrf, "alice", "user");
-        var payload = new { email = "  new.alice+profile@example.test  " };
+        var payload = new { email = "  new.alice+profile@example.test  ", currentPassword = "User passphrase 123" };
         using var anonymous = await SendAsync(_user, HttpMethod.Put, url, json: payload);
         Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
 
@@ -512,6 +519,20 @@ public partial class KeePortApiTests : IDisposable
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
         Assert.Equal("alice@example.test", (await GetJsonAsync(_user, "/api/auth/me")).GetProperty("email").GetString());
 
+        // A new address needs the current password, so a session alone cannot move the account to another mailbox.
+        using (var noPassword = await SendAsync(_user, HttpMethod.Put, url, json: new { email = "evil@example.test" }, csrf: userCsrf))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, noPassword.StatusCode);
+        }
+        using (var wrongPassword = await SendAsync(_user, HttpMethod.Put, url, json: new { email = "evil@example.test", currentPassword = "Wrong passphrase 1" }, csrf: userCsrf))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, wrongPassword.StatusCode);
+        }
+        using (var same = await SendAsync(_user, HttpMethod.Put, url, json: new { email = "alice@example.test" }, csrf: userCsrf))
+        {
+            Assert.Equal(HttpStatusCode.OK, same.StatusCode);
+        }
+        Assert.Equal("alice@example.test", (await GetJsonAsync(_user, "/api/auth/me")).GetProperty("email").GetString());
         using var updated = await SendAsync(_user, HttpMethod.Put, url, json: payload, csrf: userCsrf);
         updated.EnsureSuccessStatusCode();
         var profile = await GetJsonAsync(_user, "/api/auth/me");
@@ -1289,7 +1310,7 @@ public partial class KeePortApiTests : IDisposable
             Assert.True((await ok.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("emailVerified").GetBoolean());
         }
 
-        using (var change = await SendAsync(_user, HttpMethod.Put, "/api/auth/email", json: new { email = "alice.new@example.test" }, csrf: csrf))
+        using (var change = await SendAsync(_user, HttpMethod.Put, "/api/auth/email", json: new { email = "alice.new@example.test", currentPassword = "User passphrase 123" }, csrf: csrf))
         {
             change.EnsureSuccessStatusCode();
             Assert.False((await change.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("emailVerified").GetBoolean());
@@ -1354,6 +1375,14 @@ public partial class KeePortApiTests : IDisposable
         Assert.NotNull(OutboxMail("bob@example.test", "passwordChangedReset"));
         Assert.Equal(3, (await GetJsonAsync(_admin, "/api/admin/logs/audit?action=PasswordResetRequested")).GetProperty("total").GetInt64());
 
+        // At most three reset links per hour, even though each new link replaces the previous one.
+        (await SendAsync(_admin, HttpMethod.Put, RateLimitsPath, json: new { authPerMinute = 1000, webDavPerMinute = 1000 }, csrf: adminCsrf)).EnsureSuccessStatusCode();
+        for (var i = 0; i < 4; i++)
+        {
+            Assert.Equal(HttpStatusCode.NoContent, (await _admin.PostAsJsonAsync("/api/auth/password-reset", new { identifier = "bob" })).StatusCode);
+        }
+        Assert.Equal(3, _factory.Services.GetRequiredService<KeePortDb>().CountAccountTokens(bobId, "reset", DateTimeOffset.UtcNow.AddHours(-1)));
+
         // An admin's reset of the password is reported too.
         using (var reset = await SendAsync(_admin, HttpMethod.Patch, $"/api/admin/users/{bobId}", json: new { password = "Admin set passphrase 7" }, csrf: adminCsrf))
         {
@@ -1382,6 +1411,84 @@ public partial class KeePortApiTests : IDisposable
         Assert.Contains("10 failed sign-ins", mail.TextBody);
         warnings.CheckOnce(DateTimeOffset.UtcNow);
         Assert.Equal(mail.Id, OutboxMail(AdminEmail, "warnFailedSignIns").Id);
+    }
+
+    /// <summary>
+    /// Sessions end when the password is changed (except the one that changed it), when an admin disables the account
+    /// or changes its role (and do not come back when it is enabled again), and at the latest after seven days.
+    /// </summary>
+    [Fact]
+    public async Task Sessions_End_On_Password_Change_Disable_Role_Change_And_After_Seven_Days()
+    {
+        var adminCsrf = await SetupAdminAsync(_admin);
+        var olga = await CreateUserAsync(_admin, adminCsrf, "olga", "user");
+        using var laptop = _factory.CreateClient();
+        using var phone = _factory.CreateClient();
+        var (laptopCsrf, _) = await LoginAsync(laptop, "olga", "User passphrase 123");
+        await LoginAsync(phone, "olga", "User passphrase 123");
+
+        using (var change = await SendAsync(laptop, HttpMethod.Post, "/api/auth/change-password",
+            json: new { currentPassword = "User passphrase 123", newPassword = "Olga new passphrase 9" }, csrf: laptopCsrf))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, change.StatusCode);
+        }
+        Assert.Equal(HttpStatusCode.OK, (await laptop.GetAsync("/api/auth/me")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await phone.GetAsync("/api/auth/me")).StatusCode);
+
+        // Disabling ends the session for good; enabling the account again does not bring it back.
+        (await SendAsync(_admin, HttpMethod.Patch, $"/api/admin/users/{olga.Id}", json: new { disabled = true }, csrf: adminCsrf)).EnsureSuccessStatusCode();
+        (await SendAsync(_admin, HttpMethod.Patch, $"/api/admin/users/{olga.Id}", json: new { disabled = false }, csrf: adminCsrf)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await laptop.GetAsync("/api/auth/me")).StatusCode);
+
+        // A session older than seven days ends even while it is used.
+        await LoginAsync(phone, "olga", "Olga new passphrase 9");
+        using (var connection = new SqliteConnection($"Data Source={Path.Combine(_dataDir, "keeport.db")};Pooling=False"))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "UPDATE sessions SET created_at = @old WHERE user_id = @id;";
+            command.Parameters.AddWithValue("@old", DateTimeOffset.UtcNow.AddDays(-7).AddMinutes(-1).ToString("O"));
+            command.Parameters.AddWithValue("@id", olga.Id);
+            command.ExecuteNonQuery();
+        }
+        Assert.Equal(HttpStatusCode.Unauthorized, (await phone.GetAsync("/api/auth/me")).StatusCode);
+    }
+
+    /// <summary>
+    /// Wrong second-factor codes count per account: new sign-ins with the known password do not give new guesses, and
+    /// after ten wrong codes in 15 minutes even the right code is refused.
+    /// </summary>
+    [Fact]
+    public async Task Second_Factor_Guesses_Are_Limited_Per_Account()
+    {
+        var adminCsrf = await SetupAdminAsync(_admin);
+        (await SendAsync(_admin, HttpMethod.Put, RateLimitsPath, json: new { authPerMinute = 1000, webDavPerMinute = 1000 }, csrf: adminCsrf)).EnsureSuccessStatusCode();
+        await CreateUserAsync(_admin, adminCsrf, "nora", "user");
+        var (csrf, _) = await LoginAsync(_user, "nora", "User passphrase 123");
+        string secret;
+        using (var start = await SendAsync(_user, HttpMethod.Post, "/api/auth/mfa/totp/start", json: new { password = "User passphrase 123" }, csrf: csrf))
+        {
+            secret = (await start.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("secret").GetString()!;
+        }
+        var bytes = Totp.FromBase32(secret);
+        var step = Totp.StepAt(DateTimeOffset.UtcNow);
+        (await SendAsync(_user, HttpMethod.Post, "/api/auth/mfa/totp/confirm", json: new { code = Totp.Compute(bytes, step) }, csrf: csrf)).EnsureSuccessStatusCode();
+
+        // Starts a new sign-in with the password and returns its token.
+        async Task<string> PendingAsync()
+        {
+            using var client = _factory.CreateClient();
+            var json = await (await client.PostAsJsonAsync("/api/auth/login", new { username = "nora", password = "User passphrase 123" })).Content.ReadFromJsonAsync<JsonElement>();
+            return json.GetProperty("mfaToken").GetString()!;
+        }
+        for (var i = 0; i < MfaService.MaxAccountFailures; i++)
+        {
+            using var guess = await _factory.CreateClient().PostAsJsonAsync("/api/auth/login/mfa", new { mfaToken = await PendingAsync(), method = "recovery", code = "aaaa-aaaa-aaaa-aaaa" });
+            Assert.Equal(HttpStatusCode.Unauthorized, guess.StatusCode);
+        }
+        using var right = await _factory.CreateClient().PostAsJsonAsync("/api/auth/login/mfa", new { mfaToken = await PendingAsync(), method = "totp", code = Totp.Compute(bytes, step + 1) });
+        Assert.Equal(HttpStatusCode.TooManyRequests, right.StatusCode);
+        Assert.Equal("mfa_locked", (await right.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("error").GetString());
     }
 
     /// <summary>

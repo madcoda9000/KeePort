@@ -622,8 +622,13 @@ export const api = {
   async updateShortcuts(enabled: boolean) {
     return request<User>(`${AUTH_PATH}/shortcuts`, { method: 'PUT', body: JSON.stringify({ enabled }) });
   },
-  async updateEmail(email: string) {
-    return request<User>(`${AUTH_PATH}/email`, { method: 'PUT', body: JSON.stringify({ email }) });
+  /**
+   * Changes the account's e-mail address.
+   * @param email - The new address.
+   * @param currentPassword - The account password; the server needs it for a new address.
+   */
+  async updateEmail(email: string, currentPassword: string) {
+    return request<User>(`${AUTH_PATH}/email`, { method: 'PUT', body: JSON.stringify({ email, currentPassword }) });
   },
   /** Asks the server to send a confirmation code to the signed-in admin's e-mail address. */
   async requestEmailVerification() {

@@ -18,7 +18,9 @@ public sealed class SchemaVersionTests : IDisposable
     /// </summary>
     private static readonly Dictionary<int, string> LayoutFingerprints = new()
     {
-        [1] = "187260569c1a988d5e2f42b1114e7801dc5712c1b389f14659532290637f7c34"
+        [1] = "187260569c1a988d5e2f42b1114e7801dc5712c1b389f14659532290637f7c34",
+        // 0.35.1: mfa_failures (wrong second-factor codes per account).
+        [2] = "7dc7e3f38d057bf777d682b44019ddbdb4a360c620d4f778d2c75abd352584b2"
     };
 
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "keeport-schema-" + Guid.NewGuid().ToString("N"));

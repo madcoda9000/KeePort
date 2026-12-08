@@ -145,7 +145,9 @@ public static class EmailEndpoints
     /// <summary>Whether setting a password with this link also needs a code from the authenticator app.</summary>
     /// <param name="record">The link's token.</param>
     /// <param name="user">The account.</param>
-    private static bool ResetNeedsCode(AccountTokenRecord record, UserRecord user) => record.Purpose == "reset" && user.MfaTotpEnabledAt is not null;
+    /// <remarks>An invitation sent again to an account that already uses an authenticator app needs the code too, so the
+    /// mailbox alone never replaces the second factor.</remarks>
+    private static bool ResetNeedsCode(AccountTokenRecord record, UserRecord user) => user.MfaTotpEnabledAt is not null;
 
     /// <summary>
     /// Sends an invitation link to a user account. Returns an error result when the account or the e-mail setup does
@@ -344,9 +346,14 @@ public static class EmailEndpoints
             if (ResetNeedsCode(record, user))
             {
                 var mfa = context.RequestServices.GetRequiredService<MfaService>();
+                if (mfa.AccountLocked(user.Id))
+                {
+                    return MfaEndpoints.AccountLocked();
+                }
                 var method = request.Method == MfaMethods.Recovery ? MfaMethods.Recovery : MfaMethods.Totp;
                 if (mfa.Check(user, method, request.Code) != MfaCheck.Valid)
                 {
+                    mfa.RecordAccountFailure(user.Id);
                     // Wrong codes use up the link, so it cannot be used to guess codes.
                     db.CountAccountTokenAttempt(record.TokenHash);
                     if (record.Attempts + 1 >= 5)

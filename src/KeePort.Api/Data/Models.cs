@@ -206,7 +206,7 @@ public sealed record UpdateShortcutsRequest(bool Enabled);
 
 /// <summary>Carries a replacement email address for the signed-in account.</summary>
 /// <param name="Email">The account's contact email address.</param>
-public sealed record UpdateEmailRequest(string? Email);
+public sealed record UpdateEmailRequest(string? Email, string? CurrentPassword = null);
 
 /// <summary>Changes the interface language of the signed-in account.</summary>
 /// <param name="Language">de, en or fr, or null to follow the browser.</param>

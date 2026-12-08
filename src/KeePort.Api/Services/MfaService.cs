@@ -50,6 +50,12 @@ public sealed class MfaService
     /// <summary>How many wrong codes a pending sign-in allows before the password must be entered again.</summary>
     public const int MaxAttempts = 5;
 
+    /// <summary>Wrong second-factor codes per account within <see cref="AccountFailureWindow"/> before codes are refused.</summary>
+    public const int MaxAccountFailures = 10;
+
+    /// <summary>How long a wrong second-factor code counts against the account.</summary>
+    public static readonly TimeSpan AccountFailureWindow = TimeSpan.FromMinutes(15);
+
     /// <summary>How many recovery codes an account gets.</summary>
     public const int RecoveryCodeCount = 10;
 
@@ -339,6 +345,46 @@ public sealed class MfaService
         }
         return true;
     }
+
+    /// <summary>
+    /// Counts a code attempt before the code is checked, so parallel requests on one pending sign-in cannot try more than
+    /// <see cref="MaxAttempts"/> codes. Returns false, and removes the pending sign-in, when the attempts are used up.
+    /// </summary>
+    /// <param name="pending">The pending sign-in.</param>
+    public bool BeginAttempt(MfaPendingRecord pending)
+    {
+        var attempts = _db.CountMfaAttempt(pending.TokenHash);
+        if (attempts is <= 0 or > MaxAttempts)
+        {
+            _db.DeleteMfaPending(pending.TokenHash);
+            return false;
+        }
+        return true;
+    }
+
+    /// <summary>Whether the pending sign-in has used its last attempt and is removed.</summary>
+    /// <param name="pending">The pending sign-in, as read before <see cref="BeginAttempt"/>.</param>
+    public bool EndFailedAttempt(MfaPendingRecord pending)
+    {
+        if (pending.Attempts + 1 >= MaxAttempts)
+        {
+            _db.DeleteMfaPending(pending.TokenHash);
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Whether the account had too many wrong second-factor codes recently. A new sign-in gives new attempts per
+    /// pending sign-in, so this limit per account is what stops guessing codes with a known password.
+    /// </summary>
+    /// <param name="userId">The account.</param>
+    public bool AccountLocked(string userId)
+        => _db.CountMfaFailures(userId, DateTimeOffset.UtcNow - AccountFailureWindow) >= MaxAccountFailures;
+
+    /// <summary>Records a wrong second-factor code for the account.</summary>
+    /// <param name="userId">The account.</param>
+    public void RecordAccountFailure(string userId) => _db.RecordMfaFailure(userId, DateTimeOffset.UtcNow, AccountFailureWindow);
 
     /// <summary>Removes a pending sign-in after it succeeded.</summary>
     /// <param name="pending">The pending sign-in.</param>
