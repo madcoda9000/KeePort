@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.35.0] - 2026-12-08
+
+### Added
+
+- **Protection against going back to an older version.** KeePort now records the version of its database layout. An older KeePort that is started on data of a newer layout stops with a clear message in the container log (`The data in /data was last used by KeePort …`) and an exit code, and changes nothing, instead of running on columns and tables it does not know. The emergency command `keeport-admin` refuses such data as well. Data from earlier versions gets the layout version at the first start.
+- "Versions and going back" in the deployment guide: what stays compatible within a major version from 1.0 on (settings, data folder, WebDAV addresses and app passwords, backups, the browser extension, the `LoginFailed` log line), and what to do after starting an older version by mistake.
+- The release workflow tags the image with the major version from 1.0 on (`keeport:1`), and marks pre-releases such as `1.1.0-rc.1` as pre-releases without moving `latest`.
+- Tests: the database layout is compared with a fingerprint per layout version, so a change without a new version fails; a newer layout is refused without changes; a backup of a newer KeePort is refused before the restore.
+
+### Changed
+
+- **The update script puts the data back if an update fails.** Until now it started the previous version again on the data the new version may already have changed. It now restores the copy it made before the update first and keeps the data as the new version left it next to it (`<data folder>.failed-<version>-<time>`, or `keeport-data-failed-<version>-<time>.tgz` for a Docker volume). This applies to updates started with the script of 0.35.0 or later.
+- The update script installs the latest regular release; pre-releases only when passed by name. The update notice in the admin console already left them out.
+- The admin console shows the message "The backup was made with KeePort … ; this server runs …" in German and French too.
+
 ## [0.34.0] - 2026-12-07
 
 ### Added
@@ -858,6 +873,7 @@ First beta release.
 - Login and setup share a configurable per-IP rate limit; session checks and sign-out are exempt. WebDAV has a separate configurable limit applied before authentication.
 - Admin accounts can only sign in to the Admin console; Vault and WebDAV require a separate user account. Admin sessions are scoped to the Admin API, so existing admins need to sign in again after updating.
 
+[0.35.0]: https://github.com/madcoda9000/KeePort/compare/v0.34.0...v0.35.0
 [0.34.0]: https://github.com/madcoda9000/KeePort/compare/v0.33.4...v0.34.0
 [0.33.4]: https://github.com/madcoda9000/KeePort/compare/v0.33.3...v0.33.4
 [0.33.3]: https://github.com/madcoda9000/KeePort/compare/v0.33.2...v0.33.3

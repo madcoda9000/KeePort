@@ -61,8 +61,8 @@ CURRENT="${CURRENT:-unknown}"
 
 TARGET="${1:-}"
 if [ -z "$TARGET" ]; then
-  # /releases/latest ignores pre-releases, so take the newest entry of the list.
-  TARGET="$(curl -fsSL "https://api.github.com/repos/$REPO/releases?per_page=1" \
+  # The latest regular release; pre-releases (e.g. v1.1.0-rc.1) are only installed when passed by name.
+  TARGET="$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" \
     | sed -nE 's/.*"tag_name":[[:space:]]*"([^"]+)".*/\1/p' | head -1)" || true
   [ -n "$TARGET" ] || die "Could not determine the latest release. Pass a version, e.g.: sudo bash $0 v0.15.0"
 fi
@@ -210,6 +210,25 @@ if [ -n "$BACKUPS_PATH" ] && [ ! -d "$BACKUPS_PATH" ]; then
   chown 1000:1000 "$BACKUPS_PATH"
 fi
 
+# Puts the data back as it was before the update, because the new version may already have brought it up to date and
+# an older KeePort refuses to start on that (since 0.35). The changed data is kept: next to the data folder, or packed
+# next to the data backup for a Docker volume.
+restore_data() {
+  info "Putting the data back as it was before the update"
+  if [ "$DATA_KIND" = "volume" ]; then
+    FAILED_DATA="$BACKUP_DIR/keeport-data-failed-$TARGET-$STAMP.tgz"
+    docker run --rm -v "$VOLUME":/data -v "$BACKUP_DIR":/backup alpine sh -c \
+      "tar czf '/backup/$(basename "$FAILED_DATA")' -C /data . && find /data -mindepth 1 -delete && tar xzf '/backup/$(basename "$BACKUP_FILE")' -C /data" \
+      || warn "The data could not be put back. Restore $BACKUP_FILE into the volume $VOLUME by hand."
+  else
+    FAILED_DATA="$DATA_PATH.failed-$TARGET-$STAMP"
+    { mv "$DATA_PATH" "$FAILED_DATA" && mkdir -p "$DATA_PATH" && chown --reference="$FAILED_DATA" "$DATA_PATH" \
+      && chmod --reference="$FAILED_DATA" "$DATA_PATH" && tar xzpf "$BACKUP_FILE" -C "$DATA_PATH"; } \
+      || warn "The data could not be put back. Unpack $BACKUP_FILE into $DATA_PATH by hand."
+  fi
+}
+
+STARTED=0
 # Restores the previous version after a failed update and exits.
 rollback() {
   warn "$1 - restoring v$CURRENT"
@@ -223,10 +242,12 @@ rollback() {
   done
   mv "$APP_DIR" "$BASE_DIR/$APP_NAME-failed-$TARGET-$STAMP"
   mv "$OLD_DIR" "$APP_DIR"
+  FAILED_DATA=""
+  [ "$STARTED" = "1" ] && restore_data
   # The previous image is still on this machine, so nothing needs to be built or downloaded.
   compose "$APP_DIR" up -d || compose "$APP_DIR" up -d --build \
     || warn "The previous version does not start either - check the logs (an edited docker-compose.yml may need a newer Docker Compose)."
-  die "Update to $TARGET failed. v$CURRENT is running again. Data backup: $BACKUP_FILE"
+  die "Update to $TARGET failed. v$CURRENT is running again with the data from before the update. Data backup: $BACKUP_FILE${FAILED_DATA:+, data as left by $TARGET: $FAILED_DATA}"
 }
 
 # The new docker-compose.yml together with the override must be valid for this Docker Compose.
@@ -245,6 +266,7 @@ else
   compose "$APP_DIR" build || rollback "Build failed"
 fi
 info "Starting $TARGET"
+STARTED=1
 compose "$APP_DIR" up -d || rollback "Start failed"
 
 info "Waiting for KeePort to become ready (up to ${HEALTH_TIMEOUT}s)"

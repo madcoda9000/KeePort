@@ -408,18 +408,24 @@ export default serverErrors;
 /** Server messages with a value in them, recognised by their pattern. */
 const patternMessages = defineMessages({
   en: {
-    serverError: 'Something went wrong on the server. Error ID {id} is in the container log.'
+    serverError: 'Something went wrong on the server. Error ID {id} is in the container log.',
+    newerBackup: 'The backup was made with KeePort {made}; this server runs {running}. Update KeePort to {made} or newer first.'
   },
   de: {
-    serverError: 'Auf dem Server ist ein Fehler aufgetreten. Die Fehler-ID {id} steht im Container-Log.'
+    serverError: 'Auf dem Server ist ein Fehler aufgetreten. Die Fehler-ID {id} steht im Container-Log.',
+    newerBackup: 'Das Backup wurde mit KeePort {made} erstellt, dieser Server läuft mit {running}. Aktualisiere KeePort zuerst auf {made} oder neuer.'
   },
   fr: {
-    serverError: 'Une erreur s’est produite sur le serveur. L’identifiant d’erreur {id} figure dans le journal du conteneur.'
+    serverError: 'Une erreur s’est produite sur le serveur. L’identifiant d’erreur {id} figure dans le journal du conteneur.',
+    newerBackup: 'La sauvegarde a été faite avec KeePort {made} ; ce serveur exécute {running}. Mettez d’abord KeePort à jour vers {made} ou une version plus récente.'
   }
 });
 
 /** The server's answer to an error it did not handle, with the ID it wrote to the container log. */
 const SERVER_ERROR = /^Something went wrong on the server\. Error ID ([0-9a-f]{8}) is in the container log\.$/;
+
+/** The answer to a restore of a backup that a newer KeePort made. */
+const NEWER_BACKUP = /^The backup was made with KeePort (\S+); this server runs (\S+)\. Update KeePort to \S+ or newer first\.$/;
 
 /**
  * Translates an error message from the server into the current language; unknown messages stay as they are.
@@ -428,5 +434,7 @@ const SERVER_ERROR = /^Something went wrong on the server\. Error ID ([0-9a-f]{8
 export function translateServerMessage(message: string): string {
   const serverError = SERVER_ERROR.exec(message);
   if (serverError) return translate(patternMessages, 'serverError', { id: serverError[1] });
+  const newerBackup = NEWER_BACKUP.exec(message);
+  if (newerBackup) return translate(patternMessages, 'newerBackup', { made: newerBackup[1], running: newerBackup[2] });
   return message in serverErrors.en ? translate(serverErrors, message as keyof typeof serverErrors.en) : message;
 }

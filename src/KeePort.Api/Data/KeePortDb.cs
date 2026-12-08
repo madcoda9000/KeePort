@@ -27,7 +27,24 @@ public sealed partial class KeePortDb : IDisposable
     public string DatabasePath { get; }
     public string VaultDirectory { get; }
 
-    /// <summary>Creates the storage directories, initializes the SQLite schema, and prepares first-run setup.</summary>
+    /// <summary>
+    /// The version of the database layout. Raise it with every change to tables, columns or indexes; the test
+    /// <c>DatabaseLayoutMatchesTheSchemaVersion</c> fails until it is raised. An older KeePort refuses to start on data
+    /// of a newer layout instead of running on columns it does not know.
+    /// </summary>
+    public const int SchemaVersion = 1;
+
+    /// <summary>The app_state key with the database layout version.</summary>
+    private const string SchemaVersionKey = "schema_version";
+
+    /// <summary>The app_state key with the KeePort version that last started on the data.</summary>
+    private const string KeePortVersionKey = "keeport_version";
+
+    /// <summary>
+    /// Creates the storage directories, initializes the SQLite schema, and prepares first-run setup. Data without a
+    /// layout version (before 0.35.0) counts as version 1 and is brought up to date.
+    /// </summary>
+    /// <exception cref="DataTooNewException">The data comes from a newer KeePort with a newer layout.</exception>
     public void Initialize()
     {
         Directory.CreateDirectory(DataDir);
@@ -40,6 +57,7 @@ public sealed partial class KeePortDb : IDisposable
             PRAGMA foreign_keys = ON;
             PRAGMA busy_timeout = 5000;
             """);
+        EnsureNotNewer(connection);
 
         Execute(connection, """
             CREATE TABLE IF NOT EXISTS users (
@@ -189,7 +207,49 @@ public sealed partial class KeePortDb : IDisposable
         EnsureBackupSchema(connection);
         Execute(connection, "INSERT INTO app_state (key, value) VALUES ('login_stats_since', @now) ON CONFLICT(key) DO NOTHING;",
             new SqliteParameter("@now", DateTimeOffset.UtcNow.ToString("O")));
+        Execute(connection, """
+            INSERT INTO app_state (key, value) VALUES (@schemaKey, @schema), (@versionKey, @version)
+            ON CONFLICT(key) DO UPDATE SET value = excluded.value;
+            """,
+            new SqliteParameter("@schemaKey", SchemaVersionKey),
+            new SqliteParameter("@schema", SchemaVersion.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+            new SqliteParameter("@versionKey", KeePortVersionKey),
+            new SqliteParameter("@version", KeePort.Api.Services.ServerInfo.CurrentVersion));
         EnsureSetupToken();
+    }
+
+    /// <summary>Stops when the data has a newer layout than this KeePort knows, before anything is changed.</summary>
+    /// <param name="connection">An open connection to the database.</param>
+    /// <exception cref="DataTooNewException">The layout is newer.</exception>
+    private void EnsureNotNewer(SqliteConnection connection)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'app_state';";
+        if (command.ExecuteScalar() is null)
+        {
+            return;
+        }
+        command.CommandText = "SELECT key, value FROM app_state WHERE key IN ('schema_version', 'keeport_version');";
+        int? stored = null;
+        string? version = null;
+        using (var reader = command.ExecuteReader())
+        {
+            while (reader.Read())
+            {
+                if (reader.GetString(0) == SchemaVersionKey && int.TryParse(reader.GetString(1), System.Globalization.CultureInfo.InvariantCulture, out var parsed))
+                {
+                    stored = parsed;
+                }
+                else if (reader.GetString(0) == KeePortVersionKey)
+                {
+                    version = reader.GetString(1);
+                }
+            }
+        }
+        if (stored > SchemaVersion)
+        {
+            throw new DataTooNewException(DataDir, stored.Value, version);
+        }
     }
 
     /// <summary>Adds a column only when an existing database is missing it.</summary>

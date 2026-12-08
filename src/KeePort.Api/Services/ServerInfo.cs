@@ -43,6 +43,23 @@ public sealed class ServerInfo
     /// <summary>The trusted reverse proxies as described in the startup log.</summary>
     public string TrustedProxies { get; }
 
+    /// <summary>The KeePort version without the build commit, e.g. 0.35.0; usable before the services exist.</summary>
+    public static string CurrentVersion
+    {
+        get
+        {
+            var informational = InformationalVersion();
+            var plus = informational.IndexOf('+');
+            return plus < 0 ? informational : informational[..plus];
+        }
+    }
+
+    /// <summary>Reads the version from the build metadata, with the build commit after a "+" if the SDK recorded one.</summary>
+    private static string InformationalVersion()
+        => typeof(ServerInfo).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+            ?? typeof(ServerInfo).Assembly.GetName().Version?.ToString(3)
+            ?? "unknown";
+
     /// <summary>Creates the server information.</summary>
     /// <param name="startedAt">When the process started.</param>
     /// <param name="inDocker">Whether KeePort runs in a Docker container.</param>
@@ -62,9 +79,7 @@ public sealed class ServerInfo
         DateTimeOffset? adminCertificateNotAfter,
         string trustedProxies)
     {
-        var informational = typeof(ServerInfo).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
-            ?? typeof(ServerInfo).Assembly.GetName().Version?.ToString(3)
-            ?? "unknown";
+        var informational = InformationalVersion();
         var plus = informational.IndexOf('+');
         Version = plus < 0 ? informational : informational[..plus];
         Commit = plus < 0 ? null : informational[(plus + 1)..];

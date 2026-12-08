@@ -225,6 +225,14 @@ try
     db.Initialize();
     _ = app.Services.GetRequiredService<RateLimitSettingsService>();
 }
+catch (DataTooNewException ex)
+{
+    // Data of a newer KeePort: a clear message without a stack trace, and an exit code so Docker shows the failure.
+    app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(LogAreas.Start).LogCritical("{Message}", LogText.Clean(ex.Message));
+    await app.DisposeAsync();
+    Environment.ExitCode = 1;
+    return;
+}
 catch (Exception ex)
 {
     app.Logger.LogCritical(ex, "KeePort failed to initialize the database in {DataDir}. Check the volume mount and UID/GID permissions.", dataDir);

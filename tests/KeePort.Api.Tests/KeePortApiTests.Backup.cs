@@ -337,6 +337,22 @@ public partial class KeePortApiTests
             {
                 Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
             }
+
+            // A backup of a newer KeePort is refused before the passphrase is even needed.
+            Directory.CreateDirectory(BackupDir);
+            await using (var future = File.Create(Path.Combine(BackupDir, "keeport-backup-future.kpbak")))
+            {
+                var key = await BackupFile.WriteAsync(future, BackupPassphrase, "0000000000000000", "99.0.0", DateTimeOffset.UtcNow,
+                    /* An empty payload; the version is checked first. */ (_, _) => Task.CompletedTask, CancellationToken.None, kdf: (1024, 1, 1));
+                Array.Clear(key);
+            }
+            using (var newer = await SendAsync(admin, HttpMethod.Post, "/api/admin/restore/prepare", json: new { name = "keeport-backup-future.kpbak" }, csrf: csrf))
+            {
+                Assert.Equal(HttpStatusCode.BadRequest, newer.StatusCode);
+                var error = await newer.Content.ReadFromJsonAsync<JsonElement>();
+                Assert.Equal("newer_version", error.GetProperty("error").GetString());
+                Assert.StartsWith("The backup was made with KeePort 99.0.0; this server runs ", error.GetProperty("message").GetString(), StringComparison.Ordinal);
+            }
             using var anonymous = factory.CreateClient();
             Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/api/admin/backups")).StatusCode);
             Assert.Contains("BackupSettingsChanged", AuditActionsIn(dataDir));

@@ -102,10 +102,13 @@ jobs:
           images: |
             ${{ env.GHCR_IMAGE }}
             ${{ env.DOCKERHUB_IMAGE }}
+          # Pre-releases (v1.1.0-rc.1) get only their own tag: semver skips {{major}}.{{minor}} for them, and latest
+          # needs a tag without "-". {{major}} (keeport:1) starts with 1.0, as 0.x minor versions may break things.
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
+            type=semver,pattern={{major}},enable=${{ !startsWith(github.ref, 'refs/tags/v0.') }}
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-') }}
             type=sha,enable=${{ !startsWith(github.ref, 'refs/tags/v') }}
           labels: |
             org.opencontainers.image.title=KeePort
@@ -233,5 +236,7 @@ jobs:
           else
             awk -v v="$version" '$0 ~ "^## \\[" v "\\]" {f=1; next} /^## \[/ {f=0} f' CHANGELOG.md > notes.md
             [ -s notes.md ] || { echo "No CHANGELOG section for $version"; exit 1; }
-            gh release create "$TAG" "${files[@]}" --title "$TAG" --notes-file notes.md --verify-tag -R "$GITHUB_REPOSITORY"
+            prerelease=()
+            [[ "$version" == *-* ]] && prerelease=(--prerelease)
+            gh release create "$TAG" "${files[@]}" --title "$TAG" --notes-file notes.md --verify-tag "${prerelease[@]}" -R "$GITHUB_REPOSITORY"
           fi

@@ -28,7 +28,15 @@ public static class AdminCommands
         }
 
         var db = new KeePortDb(configuration);
-        db.Initialize();
+        try
+        {
+            db.Initialize();
+        }
+        catch (DataTooNewException ex)
+        {
+            output.WriteLine(ex.Message);
+            return 1;
+        }
         var user = db.GetUserByUsername(username);
         if (user is null)
         {
