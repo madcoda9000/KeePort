@@ -184,7 +184,9 @@ jobs:
           tag="${VERSION#v}"
           for image in "$GHCR_IMAGE:$tag" "$DOCKERHUB_IMAGE:$tag"; do
             docker pull "$image"
-            docker run -d --name smoke --tmpfs /data:uid=1000,gid=1000,mode=0750 "$image"
+            # Since 0.35.1 KeePort does not start without an admin port, as with docker-compose.yml.
+            docker run -d --name smoke --tmpfs /data:uid=1000,gid=1000,mode=0750 \
+              -e KeePort__AdminPorts__0=8081 -e ASPNETCORE_URLS="http://+:8080;http://+:8081" "$image"
             status=starting
             for _ in $(seq 1 40); do
               status="$(docker inspect -f '{{.State.Health.Status}}' smoke)"

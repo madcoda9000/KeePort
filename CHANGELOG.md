@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.35.2] - 2026-12-08
+
+### Fixed
+
+- The release workflow started the image without an admin port to check it, which 0.35.1 refuses, so the GitHub release of 0.35.1 had to be created by hand. The check now sets the admin port like `docker-compose.yml`.
+
 ## [0.35.1] - 2026-12-08
 
 First fixes from the security review before 1.0: sign-in, sessions and the start. No critical or high-severity problems were found; the full report follows with 1.0.
