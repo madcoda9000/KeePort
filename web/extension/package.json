@@ -1,7 +1,7 @@
 {
   "name": "keeport-connect",
   "private": true,
-  "version": "0.35.4",
+  "version": "0.35.5",
   "type": "module",
   "scripts": {
     "dev": "vite build --watch",
