@@ -48,10 +48,13 @@ export interface EncryptedShare {
   kdfSalt: string;
   kdfParams: string | null;
   proof: string;
+  /** Derived from the link key alone; the server needs it before it answers about the share at all. */
+  linkProof: string;
 }
 
 const encoder = new TextEncoder();
 const PROOF_INFO = encoder.encode('keeport-share-proof-v1');
+const LINK_INFO = encoder.encode('keeport-share-link-v1');
 const KEY_INFO = encoder.encode('keeport-share-key-v1');
 const ADDITIONAL_DATA = encoder.encode('keeport-share-v1');
 
@@ -134,6 +137,19 @@ async function deriveKeys(linkKey: Uint8Array, salt: Uint8Array<ArrayBuffer>, pa
 }
 
 /**
+ * Derives the link proof from the link key alone. It shows the server that the caller has the whole link, not just
+ * the share's ID, without revealing the key: HKDF is one-way, and the key uses another info string.
+ * @param linkKey - The key from the link, Base64url, or its 32 bytes.
+ */
+export async function linkProof(linkKey: string | Uint8Array): Promise<string> {
+  const keyBytes = typeof linkKey === 'string' ? fromBase64Url(linkKey) : linkKey;
+  if (keyBytes.length !== 32) throw new Error('Invalid link key');
+  const base = await crypto.subtle.importKey('raw', new Uint8Array(keyBytes), 'HKDF', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: LINK_INFO }, base, 256);
+  return toBase64Url(new Uint8Array(bits));
+}
+
+/**
  * Encrypts a share in the browser. The returned link key belongs only into the link; everything else goes to the server.
  * @param payload - The fields and the message.
  * @param password - The recipient password, or an empty string for none.
@@ -154,7 +170,8 @@ export async function encryptShare(payload: SharePayload, password: string, kdf:
     iv: toBase64(iv),
     kdfSalt: toBase64(salt),
     kdfParams: password ? formatKdfParams(params) : null,
-    proof
+    proof,
+    linkProof: await linkProof(linkKey)
   };
 }
 

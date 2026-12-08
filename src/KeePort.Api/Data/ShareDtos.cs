@@ -25,6 +25,8 @@ public sealed record SharePolicyDto(bool Enabled, int MaxDays, int MaxViews, boo
 /// <param name="ExpiresInHours">How long the share is valid.</param>
 /// <param name="RecipientEmail">The recipient's address, for sending the link or a code.</param>
 /// <param name="RequireEmailCode">Whether the recipient must confirm the address with a code.</param>
+/// <param name="LinkProof">Derived from the link key alone (since 0.35.2); without it the share's public routes answer
+/// as if the share did not exist, so knowing the ID alone is not enough to use up its attempts.</param>
 public sealed record CreateShareRequest(
     string VaultFileId,
     string EntryUuid,
@@ -37,7 +39,8 @@ public sealed record CreateShareRequest(
     int MaxViews,
     int ExpiresInHours,
     string? RecipientEmail,
-    bool RequireEmailCode);
+    bool RequireEmailCode,
+    string? LinkProof = null);
 
 /// <summary>
 /// The key for the link KeePort e-mails to the recipient (way B). KeePort builds the link from the web vault address,

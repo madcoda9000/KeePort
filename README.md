@@ -23,7 +23,7 @@
 </div>
 
 > [!NOTE]
-> KeePort is in **beta** (`v0.35.1`). Set a backup passphrase so KeePort backs up your data every day, and keep copies of the backups on another device.
+> KeePort is in **beta** (`v0.35.2`). Set a backup passphrase so KeePort backs up your data every day, and keep copies of the backups on another device.
 >
 > The **[user manual](https://github.com/madcoda9000/KeePort/wiki)** in the wiki explains every page of the admin console and the web vault step by step.
 
@@ -151,8 +151,8 @@ Generic cloud drives and plain WebDAV shares (like Nextcloud) treat `.kdbx` file
 mkdir keeport && cd keeport
 
 # Two files of the latest release - the ready-made image is downloaded from GitHub
-curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.35.1/docker-compose.yml
-curl -fsSL https://raw.githubusercontent.com/madcoda9000/KeePort/v0.35.1/.env.example -o .env
+curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.35.2/docker-compose.yml
+curl -fsSL https://raw.githubusercontent.com/madcoda9000/KeePort/v0.35.2/.env.example -o .env
 docker compose up -d
 
 # One-time token for creating the first administrator
@@ -161,17 +161,17 @@ docker compose logs keeport | grep -i "setup token"
 
 For the daily encrypted backups, set `KEEPORT_BACKUP_PASSPHRASE` (at least 16 characters) and `TZ` in `.env` and run `docker compose up -d` again ([details](docs/DEPLOYMENT.md#-backup--restore)).
 
-The image is published for every release on GitHub (`ghcr.io/madcoda9000/keeport`) and [Docker Hub](https://hub.docker.com/r/madcoda9000/keeport) (`madcoda9000/keeport`), with the tags `0.35.1`, `0.35` and `latest`. To use Docker Hub, set `KEEPORT_IMAGE=docker.io/madcoda9000/keeport` in `.env`. Every image carries a signed record of the commit it was built from:
+The image is published for every release on GitHub (`ghcr.io/madcoda9000/keeport`) and [Docker Hub](https://hub.docker.com/r/madcoda9000/keeport) (`madcoda9000/keeport`), with the tags `0.35.2`, `0.35` and `latest`. To use Docker Hub, set `KEEPORT_IMAGE=docker.io/madcoda9000/keeport` in `.env`. Every image carries a signed record of the commit it was built from:
 
 ```bash
-gh attestation verify oci://ghcr.io/madcoda9000/keeport:0.35.1 -R madcoda9000/KeePort
+gh attestation verify oci://ghcr.io/madcoda9000/keeport:0.35.2 -R madcoda9000/KeePort
 ```
 
 <details>
 <summary><b>Prefer to build the image yourself?</b></summary>
 
 ```bash
-git clone --branch v0.35.1 https://github.com/madcoda9000/KeePort.git
+git clone --branch v0.35.2 https://github.com/madcoda9000/KeePort.git
 cd KeePort
 cp .env.example .env
 docker compose up -d --build
@@ -201,11 +201,11 @@ Open the admin console with **`https://`**. Your browser warns once about the se
 ```bash
 cd keeport
 # Replace docker-compose.yml with the one of the release you want (see the Releases page); .env stays
-curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.35.1/docker-compose.yml
+curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.35.2/docker-compose.yml
 docker compose up -d
 ```
 
-If you build it yourself: `git fetch --tags && git checkout v0.35.1 && docker compose up -d --build`.
+If you build it yourself: `git fetch --tags && git checkout v0.35.2 && docker compose up -d --build`.
 
 On a NAS, the update script does all of this for you, including a backup and an automatic rollback: `sudo bash keeport/scripts/keeport-update.sh` ([details](docs/DEPLOYMENT.md#-updating)).
 
@@ -270,7 +270,7 @@ Setup instructions per client are in the [deployment guide](docs/DEPLOYMENT.md#-
 - **Encrypted backups:** backup files are encrypted with AES-256-GCM under a key derived from your passphrase with Argon2id; the passphrase comes from the environment and is never stored by KeePort, and the file header names no users or vaults. Restoring needs the account password, keeps the signed-in administrator and backs up the current state first.
 - **Privacy-aware logging:** WebDAV logs record method, path, status and headers such as `If-Match`; the audit log records who did what to which user, vault or setting — never passwords, tokens or file contents. The container log repeats these events in one line each, without e-mail addresses; the only secret in it is the one-time setup token until the first administrator exists.
 - **Outside contact only on request:** website icons and the breach check are off until a user turns them on. The one automatic contact is the update check: twice a day the server asks `api.github.com` for KeePort's release list — GitHub sees the server's IP address, not the version, users or vaults — and administrators can turn it off (`KEEPORT_UPDATE_CHECK=false` turns it off for good). Icon downloads by the server reach public HTTPS sites only — addresses in your network, loopback and reserved ranges are refused, also after redirects — and can be turned off with `KEEPORT_FAVICON_DOWNLOAD=false`.
-- **Browser hardening:** a strict Content-Security-Policy, copied secrets cleared from the clipboard after 30 seconds (configurable) and when the vault locks, and auto-lock when the tab stays in the background.
+- **Browser hardening:** a strict Content-Security-Policy, copied secrets cleared from the clipboard after 30 seconds (configurable) and when the vault locks, and auto-lock after the set time without use, in the background or in front.
 
 Use HTTPS (for example behind a reverse proxy) before exposing the web vault or WebDAV beyond your LAN. The [deployment guide](docs/DEPLOYMENT.md) covers HTTPS with the Synology and QNAP reverse proxies as well as Caddy and nginx.
 

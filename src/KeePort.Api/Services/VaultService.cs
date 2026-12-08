@@ -17,11 +17,18 @@ public enum VaultWriteStatus
 /// <param name="Status">The result status of the attempted write.</param>
 /// <param name="File">The saved vault or conflict copy, if the operation produced one.</param>
 /// <param name="CurrentETag">The current file entity tag, if known.</param>
-public sealed record VaultWriteResult(VaultWriteStatus Status, VaultFileRecord? File, string? CurrentETag);
+public sealed record VaultWriteResult(VaultWriteStatus Status, VaultFileRecord? File, string? CurrentETag, bool CopyKept = true);
 
 public sealed class VaultService
 {
     internal const string ConflictCopyMessage = "The vault changed on the server. Your submitted version was saved as a conflict copy for an administrator.";
+
+    /// <summary>The answer to a stale save when the vault already has <see cref="MaxConflictCopies"/> conflict copies.</summary>
+    internal const string ConflictNotKeptMessage = "The vault changed on the server, and it already has too many conflict copies, so your version was not kept. Reload the vault and make the change again.";
+
+    /// <summary>The message for a stale save.</summary>
+    /// <param name="result">The result of the save.</param>
+    internal static string ConflictMessage(VaultWriteResult result) => result.CopyKept ? ConflictCopyMessage : ConflictNotKeptMessage;
     private const int MaxNameLength = 200;
 
     private readonly KeePortDb _db;
@@ -140,6 +147,12 @@ public sealed class VaultService
         {
             _db.CreateVaultFile(record);
         }
+        catch (Microsoft.Data.Sqlite.SqliteException ex) when (ex.SqliteErrorCode == 19)
+        {
+            // Another request created a vault with the same name in between (unique index on active names).
+            TryDelete(path);
+            throw new VaultConflictException("A vault with this name already exists.");
+        }
         catch
         {
             TryDelete(path);
@@ -172,7 +185,15 @@ public sealed class VaultService
 
     /// <summary>Clears the vault's soft-deletion marker.</summary>
     /// <param name="file">The metadata of the vault file to operate on.</param>
-    public void Restore(VaultFileRecord file) => _db.RestoreVaultFile(file.Id);
+    /// <exception cref="VaultConflictException">An active vault already has the name.</exception>
+    public void Restore(VaultFileRecord file)
+    {
+        if (_db.GetVaultFileByName(file.Name) is { } existing && !string.Equals(existing.Id, file.Id, StringComparison.Ordinal))
+        {
+            throw new VaultConflictException("A vault with this name already exists.");
+        }
+        _db.RestoreVaultFile(file.Id);
+    }
 
     /// <summary>Checks the latest revision under a write lock and saves stale submissions as separate vaults.</summary>
     /// <param name="fileId">The ID of the vault file.</param>
@@ -211,8 +232,13 @@ public sealed class VaultService
             }
             if (!ETagMatches(expectedETag, file.ETag))
             {
-                await CreateAsync(ConflictCopyName(file.Name, client), content, user, cancellationToken, "Conflict copy");
-                return new VaultWriteResult(VaultWriteStatus.Conflict, file, file.ETag);
+                // A stale save is kept as a copy, but only up to a limit per vault, so stale saves cannot fill the disk.
+                var keep = CountConflictCopies(file.Name) < MaxConflictCopies;
+                if (keep)
+                {
+                    await CreateAsync(ConflictCopyName(file.Name, client), content, user, cancellationToken, "Conflict copy");
+                }
+                return new VaultWriteResult(VaultWriteStatus.Conflict, file, file.ETag, keep);
             }
 
             ValidateKdbxContent(content);
@@ -417,19 +443,40 @@ public sealed class VaultService
         return removed;
     }
 
+    /// <summary>How many conflict copies of one vault are kept at most; later stale saves are refused without a copy.</summary>
+    public const int MaxConflictCopies = 10;
+
+    /// <summary>Counts the conflict copies of a vault that are not in the recycle bin.</summary>
+    /// <param name="original">The vault's name.</param>
+    private int CountConflictCopies(string original)
+    {
+        var prefix = ConflictStem(original) + ".conflict-";
+        return _db.ListAllVaultFiles(includeDeleted: false).Count(/* A copy of this vault. */ f => f.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>The part of a vault name that its conflict copies start with.</summary>
+    /// <param name="original">The vault's name.</param>
+    private static string ConflictStem(string original)
+    {
+        var stem = original[..Math.Min(original.Length - ".kdbx".Length, MaxNameLength - ConflictSuffixLength)];
+        if (stem.Length > 0 && char.IsHighSurrogate(stem[^1]))
+        {
+            stem = stem[..^1];
+        }
+        return stem.TrimEnd('.');
+    }
+
+    /// <summary>The length of ".conflict-&lt;time&gt;-&lt;client&gt;-&lt;guid&gt;.kdbx" for the longest client label.</summary>
+    private static readonly int ConflictSuffixLength = ".conflict-20261208T000000000Z-webdav-00000000000000000000000000000000.kdbx".Length;
+
     /// <summary>Builds a unique, valid display name for a conflict copy.</summary>
     /// <param name="original">The original vault filename used to derive the conflict-copy name.</param>
     /// <param name="client">The client source label to include in the conflict-copy name.</param>
     private static string ConflictCopyName(string original, string client)
     {
         var timestamp = DateTimeOffset.UtcNow.ToString("yyyyMMdd'T'HHmmssfff'Z'", CultureInfo.InvariantCulture);
-        var suffix = $".conflict-{timestamp}-{client}-{Guid.NewGuid():N}.kdbx";
-        var stem = original[..Math.Min(original.Length - ".kdbx".Length, MaxNameLength - suffix.Length)];
-        if (stem.Length > 0 && char.IsHighSurrogate(stem[^1]))
-        {
-            stem = stem[..^1];
-        }
-        return stem.TrimEnd('.') + suffix;
+        // The same stem for every client, so CountConflictCopies finds all copies of the vault.
+        return ConflictStem(original) + $".conflict-{timestamp}-{client}-{Guid.NewGuid():N}.kdbx";
     }
 
     /// <summary>Lists the explicit user permissions for the specified vault.</summary>

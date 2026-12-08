@@ -6,6 +6,8 @@ import { defineMessages, translate } from '../core.ts';
  */
 const serverErrors = defineMessages({
   en: {
+    'The vault changed on the server, and it already has too many conflict copies, so your version was not kept. Reload the vault and make the change again.': 'The vault changed on the server, and it already has too many conflict copies, so your version was not kept. Reload the vault and make the change again.',
+    'Enter the SMTP password again: the server, port, security or user name changed.': 'Enter the SMTP password again: the server, port, security or user name changed.',
     'The expiry reminder must be between 0 (off) and 365 days.': 'The expiry reminder must be between 0 (off) and 365 days.',
     'You cannot disable your own account or remove your own administrator role.': 'You cannot disable your own account or remove your own administrator role.',
     'Passkeys need the address with a domain name and HTTPS, not an IP address.': 'Passkeys need the address with a domain name and HTTPS, not an IP address.',
@@ -139,6 +141,8 @@ const serverErrors = defineMessages({
     'The backup was made with another passphrase. It can still be restored with that passphrase.': 'The backup was made with another passphrase. It can still be restored with that passphrase.'
   },
   de: {
+    'The vault changed on the server, and it already has too many conflict copies, so your version was not kept. Reload the vault and make the change again.': 'Der Tresor wurde inzwischen auf dem Server geändert, und es gibt schon zu viele Konfliktkopien. Deine Version wurde deshalb nicht gespeichert. Lade den Tresor neu und nimm die Änderung noch einmal vor.',
+    'Enter the SMTP password again: the server, port, security or user name changed.': 'Gib das SMTP-Passwort erneut ein: Server, Port, Verschlüsselung oder Benutzername wurden geändert.',
     'The expiry reminder must be between 0 (off) and 365 days.': 'Die Ablauf-Erinnerung muss zwischen 0 (aus) und 365 Tagen liegen.',
     'You cannot disable your own account or remove your own administrator role.': 'Du kannst dein eigenes Konto nicht deaktivieren und dir nicht selbst die Administratorrolle nehmen.',
     'Passkeys need the address with a domain name and HTTPS, not an IP address.': 'Passkeys brauchen die Adresse mit Domain-Namen und HTTPS, keine IP-Adresse.',
@@ -272,6 +276,8 @@ const serverErrors = defineMessages({
     'The backup was made with another passphrase. It can still be restored with that passphrase.': 'Das Backup wurde mit einer anderen Passphrase erstellt. Mit dieser Passphrase lässt es sich trotzdem wiederherstellen.'
   },
   fr: {
+    'The vault changed on the server, and it already has too many conflict copies, so your version was not kept. Reload the vault and make the change again.': 'Le coffre-fort a été modifié sur le serveur entre-temps et il a déjà trop de copies de conflit, votre version n’a donc pas été conservée. Rechargez le coffre-fort et refaites la modification.',
+    'Enter the SMTP password again: the server, port, security or user name changed.': 'Saisissez à nouveau le mot de passe SMTP : le serveur, le port, la sécurité ou le nom d’utilisateur a changé.',
     'The expiry reminder must be between 0 (off) and 365 days.': 'Le rappel d’expiration doit être compris entre 0 (désactivé) et 365 jours.',
     'You cannot disable your own account or remove your own administrator role.': 'Vous ne pouvez pas désactiver votre propre compte ni vous retirer le rôle d’administrateur.',
     'Passkeys need the address with a domain name and HTTPS, not an IP address.': 'Les clés d’accès nécessitent une adresse avec un nom de domaine et HTTPS, pas une adresse IP.',

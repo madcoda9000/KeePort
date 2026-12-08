@@ -1590,10 +1590,14 @@ export default function App() {
     return /** Stops watching the address. */ () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
-  /** Schedules auto-lock while the open vault's browser tab is hidden. */
+  /**
+   * Locks the open vault after the auto-lock time without any use: no key, click, touch or scroll, whether the tab is
+   * in the background or in front. The time is checked against the clock, so a computer waking from sleep locks at once.
+   */
   useEffect(() => {
     if (!db) return;
-    let lockTimer: number | undefined;
+    let lastActivity = Date.now();
+    const limit = autoLockMinutes * 60 * 1000;
     /** Clears credentials and unlocked data when the auto-lock timer expires. */
     const lock = () => {
       vaultGeneration.current += 1;
@@ -1607,19 +1611,28 @@ export default function App() {
       setPassword('');
       setKeyFile(null);
     };
-    /** Starts the lock timer on tab hide and cancels it on return. */
-    const onVisibility = () => {
-      if (document.hidden) {
-        lockTimer = window.setTimeout(lock, autoLockMinutes * 60 * 1000);
-      } else if (lockTimer !== undefined) {
-        window.clearTimeout(lockTimer);
-        lockTimer = undefined;
-      }
+    /** Locks when the vault was not used for the auto-lock time. */
+    const check = () => {
+      if (Date.now() - lastActivity >= limit) lock();
     };
-    document.addEventListener('visibilitychange', onVisibility);
-    return /** Removes the visibility listener and cancels any pending auto-lock. */ () => {
-      document.removeEventListener('visibilitychange', onVisibility);
-      if (lockTimer !== undefined) window.clearTimeout(lockTimer);
+    /** Notes a use of the page, unless the time is already up (e.g. the first key after waking the computer). */
+    const onActivity = () => {
+      if (Date.now() - lastActivity >= limit) {
+        lock();
+        return;
+      }
+      lastActivity = Date.now();
+    };
+    const activityEvents = ['keydown', 'pointerdown', 'wheel', 'touchstart'] as const;
+    for (const name of activityEvents) window.addEventListener(name, onActivity, { capture: true, passive: true });
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('focus', check);
+    const timer = window.setInterval(check, 15_000);
+    return /** Removes the listeners and the timer. */ () => {
+      for (const name of activityEvents) window.removeEventListener(name, onActivity, { capture: true });
+      document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('focus', check);
+      window.clearInterval(timer);
     };
   }, [db, autoLockMinutes, resetFolderState]);
 

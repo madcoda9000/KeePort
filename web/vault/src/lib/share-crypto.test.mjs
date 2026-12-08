@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { encryptShare, formatKdfParams, fromBase64Url, openShare, parseKdfParams, readShareLocation, shareLink, toBase64Url } from './share-crypto.ts';
+import { encryptShare, formatKdfParams, fromBase64Url, linkProof, openShare, parseKdfParams, readShareLocation, shareLink, toBase64Url } from './share-crypto.ts';
 
 /**
  * A stand-in for Argon2id in tests: PBKDF2 from WebCrypto, so the tests need no WebAssembly.
@@ -71,4 +71,14 @@ test('builds and reads links', () => {
   assert.deepEqual(parseKdfParams(formatKdfParams({ memory: 1024, time: 2, parallelism: 1 })), { memory: 1024, time: 2, parallelism: 1 });
   assert.equal(parseKdfParams('scrypt'), null);
   assert.deepEqual(fromBase64Url(toBase64Url(new Uint8Array([251, 255, 0]))), new Uint8Array([251, 255, 0]));
+});
+
+test('the link proof comes from the link key alone and differs from the access proof', async () => {
+  const share = await encryptShare(PAYLOAD, 'tell-by-phone', fakeKdf);
+  assert.equal(await linkProof(share.linkKey), share.linkProof);
+  assert.equal(fromBase64Url(share.linkProof).length, 32);
+  assert.notEqual(share.linkProof, share.proof);
+  const other = await encryptShare(PAYLOAD, 'tell-by-phone', fakeKdf);
+  assert.notEqual(other.linkProof, share.linkProof);
+  await assert.rejects(linkProof('too-short'));
 });

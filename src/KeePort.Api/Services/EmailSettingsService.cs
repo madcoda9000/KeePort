@@ -137,6 +137,14 @@ public sealed class EmailSettingsService
         }
 
         var current = Get();
+        // The stored password only goes to the server it was entered for; otherwise a stolen admin session could send it
+        // to its own server with "Send test e-mail".
+        var serverChanged = !string.Equals(host, current.Host, StringComparison.OrdinalIgnoreCase) || request.Port != current.Port
+            || request.Security != current.Security || !string.Equals(Clean(request.Username), current.Username, StringComparison.Ordinal);
+        if (request.Password is null && current.ProtectedPassword is not null && serverChanged)
+        {
+            return "Enter the SMTP password again: the server, port, security or user name changed.";
+        }
         var protectedPassword = request.Password switch
         {
             null => current.ProtectedPassword,

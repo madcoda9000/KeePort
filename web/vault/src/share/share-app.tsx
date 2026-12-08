@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
 import messages from '@/i18n/share-page';
 import { ApiError, shareApi, type ShareMeta } from '@/lib/api';
-import { openShare, readShareLocation, type SharedField, type SharePayload } from '@/lib/share-crypto';
+import { linkProof, openShare, readShareLocation, type SharedField, type SharePayload } from '@/lib/share-crypto';
 import { argon2Kdf } from '@/lib/share-kdf';
 import { getTheme, toggleTheme } from '@/theme';
 import { formatDateTime } from '@shared/i18n/core';
@@ -24,13 +24,17 @@ type View =
   | { kind: 'loading' }
   | { kind: 'unavailable' }
   | { kind: 'incomplete' }
-  | { kind: 'ready'; meta: ShareMeta }
+  | { kind: 'ready'; meta: ShareMeta; link: string }
   | { kind: 'revealed'; payload: SharePayload; viewsLeft: number };
 
 /** The page that opens a shared secret for a recipient without a KeePort account. */
 export function ShareApp() {
   const t = useT(messages);
-  const [location] = useState(/** Reads ID and key from the address once. */ () => readShareLocation(window.location.pathname, window.location.hash));
+  const [location] = useState(/** Reads ID and key from the address once, then removes the key from the address bar and history. */ () => {
+    const read = readShareLocation(window.location.pathname, window.location.hash);
+    if (read?.key) window.history.replaceState(null, '', window.location.pathname);
+    return read;
+  });
   const [view, setView] = useState<View>(location?.key ? { kind: 'loading' } : { kind: 'incomplete' });
   const [theme, setTheme] = useState(getTheme);
 
@@ -38,11 +42,16 @@ export function ShareApp() {
   useEffect(() => {
     if (!location?.key) return;
     let cancelled = false;
-    shareApi.meta(location.id).then(/**
+    /** Derives the link proof and reads the share's public details with it. */
+    async function load() {
+      const link = await linkProof(location!.key);
+      return { meta: await shareApi.meta(location!.id, link), link };
+    }
+    load().then(/**
      * Shows the form.
-     * @param meta - The share's public details.
-     */ (meta) => {
-      if (!cancelled) setView({ kind: 'ready', meta });
+     * @param loaded - The share's public details and the link proof.
+     */ (loaded) => {
+      if (!cancelled) setView({ kind: 'ready', meta: loaded.meta, link: loaded.link });
     }, /** Shows that the share is gone. */ () => {
       if (!cancelled) setView({ kind: 'unavailable' });
     });
@@ -87,6 +96,7 @@ export function ShareApp() {
             <RevealForm
               id={location.id}
               linkKey={location.key}
+              link={view.link}
               meta={view.meta}
               onRevealed={/**
                * Shows the secret.
@@ -136,17 +146,19 @@ function EndState({ title, text }: { title: string; text: string }) {
 
 /**
  * The form before revealing: optional e-mail code and password, then the button that counts the view.
- * @param props - The share's ID, the key from the link, the public details and what happens afterwards.
+ * @param props - The share's ID, the key from the link and its link proof, the public details and what happens afterwards.
  */
 function RevealForm({
   id,
   linkKey,
+  link,
   meta,
   onRevealed,
   onUnavailable
 }: {
   id: string;
   linkKey: string;
+  link: string;
   meta: ShareMeta;
   onRevealed: (payload: SharePayload, viewsLeft: number) => void;
   onUnavailable: () => void;
@@ -164,7 +176,7 @@ function RevealForm({
     setCodeState('sending');
     setError(null);
     try {
-      await shareApi.requestCode(id);
+      await shareApi.requestCode(id, link);
       setCodeState('sent');
     } catch (failure) {
       setCodeState('idle');
@@ -183,7 +195,7 @@ function RevealForm({
     setError(null);
     try {
       const opened = await openShare(linkKey, meta.kdfSalt, meta.kdfParams, password, argon2Kdf);
-      const result = await shareApi.reveal(id, opened.proof, meta.requiresEmailCode ? code.trim() : null);
+      const result = await shareApi.reveal(id, opened.proof, meta.requiresEmailCode ? code.trim() : null, link);
       try {
         onRevealed(await opened.decrypt(result.ciphertext, result.iv), result.viewsLeft);
       } catch {

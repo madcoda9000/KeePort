@@ -130,7 +130,8 @@ public static class ShareEndpoints
                 return BadRequest(cryptoError);
             }
             var proofHash = ShareService.HashProof(request.Proof);
-            if (proofHash is null)
+            var linkProofHash = ShareService.HashProof(request.LinkProof);
+            if (proofHash is null || linkProofHash is null)
             {
                 return BadRequest("The access proof is malformed.");
             }
@@ -159,7 +160,7 @@ public static class ShareEndpoints
             var id = ShareService.NewId();
             var expires = DateTimeOffset.UtcNow.AddHours(request.ExpiresInHours);
             db.CreateShare(new NewShare(id, user.Id, file.Id, request.EntryUuid, label, request.Ciphertext, request.Iv, request.KdfSalt,
-                request.KdfParams, proofHash, recipient, request.RequireEmailCode, request.MaxViews, expires));
+                request.KdfParams, proofHash, linkProofHash, recipient, request.RequireEmailCode, request.MaxViews, expires));
             audit.Record(context, AuditActions.ShareCreated, targetType: "share", targetId: id, targetName: label,
                 details: $"Vault {file.Name}, {request.MaxViews} view(s), {request.ExpiresInHours} h, password {(hasPassword ? "yes" : "no")}, e-mail code {(request.RequireEmailCode ? "yes" : "no")}");
             return Results.Ok(ToDto(db.GetShare(id)!, DateTimeOffset.UtcNow));
@@ -378,9 +379,9 @@ public static class ShareEndpoints
         // <param name="id">The share's ID.</param>
         // <param name="shares">The sharing rules.</param>
         // <param name="db">The SQLite store for KeePort metadata.</param>
-        group.MapGet("/{id}", (string id, ShareService shares, KeePortDb db) =>
+        group.MapGet("/{id}", (string id, HttpContext context, ShareService shares, KeePortDb db) =>
         {
-            var share = Available(id, shares, db);
+            var share = Available(id, context, shares, db);
             if (share is null)
             {
                 return Unavailable();
@@ -397,7 +398,7 @@ public static class ShareEndpoints
         // <param name="db">The SQLite store for KeePort metadata.</param>
         group.MapPost("/{id}/code", (string id, HttpContext context, ShareService shares, EmailQueue email, KeePortDb db) =>
         {
-            var share = Available(id, shares, db);
+            var share = Available(id, context, shares, db);
             if (share is null || !share.RequireEmailCode || share.RecipientEmail is null)
             {
                 return Unavailable();
@@ -434,7 +435,7 @@ public static class ShareEndpoints
         // <param name="audit">The audit log that records the view or the failed attempt.</param>
         group.MapPost("/{id}/reveal", (string id, RevealShareRequest request, HttpContext context, ShareService shares, KeePortDb db, AuditLog audit) =>
         {
-            var share = Available(id, shares, db);
+            var share = Available(id, context, shares, db);
             if (share is null)
             {
                 return Unavailable();
@@ -466,14 +467,18 @@ public static class ShareEndpoints
         }).RequireRateLimiting(PublicRateLimitPolicy);
     }
 
+    /// <summary>The request header with the proof derived from the link key.</summary>
+    public const string LinkProofHeader = "X-KeePort-Share-Link";
+
     /// <summary>
     /// Returns a share that can still be opened: active, and its owner may still share from its vault. Everything else
     /// looks the same to the recipient.
     /// </summary>
     /// <param name="id">The share's ID.</param>
+    /// <param name="context">The request, whose X-KeePort-Share-Link header carries the link proof.</param>
     /// <param name="shares">The sharing rules.</param>
     /// <param name="db">The SQLite store for KeePort metadata.</param>
-    private static ShareRecord? Available(string id, ShareService shares, KeePortDb db)
+    private static ShareRecord? Available(string id, HttpContext context, ShareService shares, KeePortDb db)
     {
         if (id.Length is < 16 or > 32)
         {
@@ -481,6 +486,12 @@ public static class ShareEndpoints
         }
         var share = db.GetShare(id);
         if (share is null || !share.IsActive(DateTimeOffset.UtcNow))
+        {
+            return null;
+        }
+        // Without the link key, a share looks like one that does not exist: wrong codes or passwords are only counted for
+        // callers that have the whole link, so knowing the ID (e.g. from a proxy log) cannot lock or use up a share.
+        if (share.LinkProofHash is not null && !ShareService.ProofMatches(context.Request.Headers[LinkProofHeader].ToString(), share.LinkProofHash))
         {
             return null;
         }

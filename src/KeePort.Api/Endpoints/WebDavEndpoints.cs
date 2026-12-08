@@ -166,6 +166,11 @@ public static class WebDavEndpoints
             }
             return Results.NotFound(new ErrorResponse("not_found", "Vault file not found."));
         }
+        if (file is not null && !vault.CanRead(auth.User, file))
+        {
+            // The same answer as for a name that does not exist, so app passwords cannot probe other vaults' names.
+            return Results.NotFound(new ErrorResponse("not_found", "Vault file not found."));
+        }
 
         return method switch
         {
@@ -484,7 +489,7 @@ public static class WebDavEndpoints
                 statusCode: StatusCodes.Status428PreconditionRequired),
             VaultWriteStatus.NotFound => Results.NotFound(new ErrorResponse("not_found", "Vault file not found.")),
             VaultWriteStatus.Forbidden => Results.Json(new ErrorResponse("forbidden", "You do not have write access to this vault."), statusCode: StatusCodes.Status403Forbidden),
-            VaultWriteStatus.Conflict => ConflictPut(context, result.CurrentETag),
+            VaultWriteStatus.Conflict => ConflictPut(context, result.CurrentETag, VaultService.ConflictMessage(result)),
             _ => throw new InvalidOperationException("Unexpected vault write status.")
         };
     }
@@ -502,14 +507,15 @@ public static class WebDavEndpoints
     /// <summary>Returns the WebDAV precondition failure with the current ETag when available.</summary>
     /// <param name="context">The current HTTP request and response context.</param>
     /// <param name="currentETag">The current file entity tag, if known.</param>
-    private static IResult ConflictPut(HttpContext context, string? currentETag)
+    /// <param name="message">Whether the version was kept as a conflict copy, in words.</param>
+    private static IResult ConflictPut(HttpContext context, string? currentETag, string message)
     {
         if (!string.IsNullOrEmpty(currentETag))
         {
             context.Response.Headers.ETag = currentETag;
         }
         return Results.Json(
-            new ErrorResponse("conflict", VaultService.ConflictCopyMessage, currentETag),
+            new ErrorResponse("conflict", message, currentETag),
             statusCode: StatusCodes.Status412PreconditionFailed);
     }
 

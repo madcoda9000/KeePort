@@ -111,6 +111,37 @@ public sealed partial class WebDavStagingStore
         return existed;
     }
 
+    /// <summary>
+    /// Removes expired temporary uploads of all app passwords, also of revoked or unused ones, whose files would
+    /// otherwise only be cleaned up at their next upload. Empty folders are removed too.
+    /// </summary>
+    /// <returns>How many folders were removed.</returns>
+    public int PurgeAllExpired()
+    {
+        if (!Directory.Exists(_root))
+        {
+            return 0;
+        }
+        var removed = 0;
+        foreach (var directory in Directory.EnumerateDirectories(_root).ToList())
+        {
+            PurgeExpired(directory);
+            try
+            {
+                if (!Directory.EnumerateFileSystemEntries(directory).Any())
+                {
+                    Directory.Delete(directory);
+                    removed++;
+                }
+            }
+            catch (IOException)
+            {
+                // A new upload arrived in between; it is cleaned up later.
+            }
+        }
+        return removed;
+    }
+
     /// <summary>Removes staged uploads in a credential folder that are older than the lifetime.</summary>
     /// <param name="directory">The credential's staging folder.</param>
     private static void PurgeExpired(string directory)

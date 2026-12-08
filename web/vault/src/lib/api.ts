@@ -388,6 +388,8 @@ export interface NewShareRequest {
   kdfSalt: string;
   kdfParams: string | null;
   proof: string;
+  /** The proof derived from the link key alone. */
+  linkProof: string;
   maxViews: number;
   expiresInHours: number;
   recipientEmail: string | null;
@@ -429,26 +431,30 @@ export const shareApi = {
   /**
    * Reads what the recipient page shows before revealing.
    * @param id - The share's ID.
+   * @param link - The link proof derived from the key in the link.
    */
-  meta(id: string) {
-    return request<ShareMeta>(`/api/share/${encodeURIComponent(id)}`);
+  meta(id: string, link: string) {
+    return request<ShareMeta>(`/api/share/${encodeURIComponent(id)}`, { headers: { 'X-KeePort-Share-Link': link } });
   },
   /**
    * Asks KeePort to e-mail a code to the recipient.
    * @param id - The share's ID.
+   * @param link - The link proof derived from the key in the link.
    */
-  requestCode(id: string) {
-    return request<void>(`/api/share/${encodeURIComponent(id)}/code`, { method: 'POST' });
+  requestCode(id: string, link: string) {
+    return request<void>(`/api/share/${encodeURIComponent(id)}/code`, { method: 'POST', headers: { 'X-KeePort-Share-Link': link } });
   },
   /**
    * Gets the ciphertext with the access proof and the optional code; counts one view.
    * @param id - The share's ID.
    * @param proof - The proof derived from the key and the password.
    * @param code - The code from the e-mail, if needed.
+   * @param link - The link proof derived from the key in the link.
    */
-  reveal(id: string, proof: string, code: string | null) {
+  reveal(id: string, proof: string, code: string | null, link: string) {
     return request<{ ciphertext: string; iv: string; viewsLeft: number }>(`/api/share/${encodeURIComponent(id)}/reveal`, {
       method: 'POST',
+      headers: { 'X-KeePort-Share-Link': link },
       body: JSON.stringify({ proof, code })
     });
   }

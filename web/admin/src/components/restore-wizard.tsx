@@ -244,9 +244,10 @@ export function RestoreWizard({ backup, passphraseConfigured, onClose }: { backu
      * Formats one row.
      * @param row - The cells.
      */ (row) => row.map(/**
-       * Quotes one cell.
+       * Quotes one cell; a leading = + - @ tab or CR gets an apostrophe, so a spreadsheet does not run it as a formula
+       * (names and values come from the backup).
        * @param cell - The text.
-       */ (cell) => `"${cell.replaceAll('"', '""')}"`).join(',')).join('\r\n');
+       */ (cell) => `"${(/^[=+\-@\t\r]/.test(cell) ? `'${cell}` : cell).replaceAll('"', '""')}"`).join(',')).join('\r\n');
     const url = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
     link.href = url;

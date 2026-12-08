@@ -201,6 +201,9 @@ public sealed partial class KeePortDb
         // The copy is a single file: no write-ahead log next to it.
         command.CommandText = "PRAGMA journal_mode = DELETE;";
         command.ExecuteNonQuery();
+        // Rebuilds the copy without free pages, which can still hold deleted e-mail bodies, codes or secret links.
+        command.CommandText = "VACUUM;";
+        command.ExecuteNonQuery();
     }
 
     /// <summary>

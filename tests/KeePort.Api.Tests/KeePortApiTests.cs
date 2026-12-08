@@ -118,6 +118,8 @@ public partial class KeePortApiTests : IDisposable
         Assert.Equal(HttpStatusCode.PreconditionRequired, missingPrecondition.StatusCode);
 
         var firstGet = await SendAsync(_user, HttpMethod.Get, $"/api/vault/files/{vault.Id}/content");
+        // Vault files stay out of the browser cache.
+        Assert.True(firstGet.Headers.CacheControl?.NoStore);
         var etag1 = firstGet.Headers.GetValues("ETag").Single();
 
         var firstWrite = await SendAsync(_user, HttpMethod.Put, $"/api/vault/files/{vault.Id}/content", bytes: KdbxBytes("two"), csrf: csrf, etag: etag1);
@@ -727,6 +729,58 @@ public partial class KeePortApiTests : IDisposable
         Assert.Throws<InvalidOperationException>(/* Not an on/off value. */ () => UpdateCheckService.AllowedByServer(Config("maybe")));
     }
 
+    /// <summary>A vault from the recycle bin cannot come back next to an active vault with the same name.</summary>
+    [Fact]
+    public async Task Restoring_A_Vault_Keeps_Names_Unique()
+    {
+        var csrf = await SetupAdminAsync(_admin);
+        var old = await UploadVaultAsync(_admin, csrf, "Family.kdbx", "old");
+        (await SendAsync(_admin, HttpMethod.Delete, $"/api/admin/files/{old.Id}", csrf: csrf)).EnsureSuccessStatusCode();
+        await UploadVaultAsync(_admin, csrf, "family.kdbx", "new");
+        using var restore = await SendAsync(_admin, HttpMethod.Post, $"/api/admin/files/{old.Id}/restore", csrf: csrf);
+        Assert.Equal(HttpStatusCode.Conflict, restore.StatusCode);
+        Assert.Equal("A vault with this name already exists.", (await restore.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("message").GetString());
+    }
+
+    /// <summary>Stale saves keep at most ten conflict copies per vault; later ones are refused without a copy.</summary>
+    [Fact]
+    public async Task Conflict_Copies_Are_Limited_Per_Vault()
+    {
+        var csrf = await SetupAdminAsync(_admin);
+        (await SendAsync(_admin, HttpMethod.Put, RateLimitsPath, json: new { authPerMinute = 1000, webDavPerMinute = 1000 }, csrf: csrf)).EnsureSuccessStatusCode();
+        var (rosaId, _) = await CreateUserAsync(_admin, csrf, "rosa", "user");
+        var vault = await UploadVaultAsync(_admin, csrf, "team.kdbx", "v1");
+        await SetPermissionsAsync(_admin, csrf, vault.Id, rosaId, "read-write");
+        var (rosaCsrf, _) = await LoginAsync(_user, "rosa", "User passphrase 123");
+        for (var i = 0; i < VaultService.MaxConflictCopies + 2; i++)
+        {
+            using var stale = await SendAsync(_user, HttpMethod.Put, $"/api/vault/files/{vault.Id}/content", bytes: KdbxBytes("stale"), csrf: rosaCsrf, etag: "\"old\"");
+            Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+            var message = (await stale.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("message").GetString()!;
+            Assert.Contains(i < VaultService.MaxConflictCopies ? "saved as a conflict copy" : "was not kept", message);
+        }
+        var copies = (await GetJsonAsync(_admin, "/api/admin/files?includeDeleted=false")).EnumerateArray()
+            .Count(/* A copy of team.kdbx. */ f => f.GetProperty("name").GetString()!.StartsWith("team.conflict-", StringComparison.Ordinal));
+        Assert.Equal(VaultService.MaxConflictCopies, copies);
+    }
+
+    /// <summary>A vault without read access looks like a name that does not exist, so app passwords cannot probe names.</summary>
+    [Fact]
+    public async Task WebDav_Hides_Vaults_Without_Read_Access()
+    {
+        var csrf = await SetupAdminAsync(_admin);
+        var (paulId, _) = await CreateUserAsync(_admin, csrf, "paul", "user");
+        await UploadVaultAsync(_admin, csrf, "payroll.kdbx", "secret");
+        var credential = await CreateWebDavCredentialAsync(_admin, csrf, paulId);
+        foreach (var method in new[] { "GET", "HEAD", "PROPFIND", "PUT", "OPTIONS", "LOCK" })
+        {
+            using var hidden = await SendAsync(_user, new HttpMethod(method), "/webdav/payroll.kdbx", bytes: method == "PUT" ? KdbxBytes("x") : null, basic: credential.BasicAuth);
+            using var missing = await SendAsync(_user, new HttpMethod(method), "/webdav/nothing.kdbx", bytes: method == "PUT" ? KdbxBytes("x") : null, basic: credential.BasicAuth);
+            Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode);
+            Assert.Equal(missing.StatusCode, hidden.StatusCode);
+        }
+    }
+
     /// <summary>Checks that a wrong app password gets the Basic challenge, except for requests from the browser extension.</summary>
     [Fact]
     public async Task WebDav_Leaves_Out_The_Challenge_For_The_Browser_Extension()
@@ -1219,9 +1273,21 @@ public partial class KeePortApiTests : IDisposable
         Assert.Equal("Smtp secret 42", _factory.Services.GetRequiredService<EmailSettingsService>().RevealPassword(
             _factory.Services.GetRequiredService<EmailSettingsService>().Get()));
 
-        // Saving without a password keeps the stored one.
-        await ConfigureEmailAsync(adminCsrf, password: null);
+        // Saving the same server without a password keeps the stored one.
+        object Settings(string host) => new { host, port = 1, security = "none", username = "keeport", password = (string?)null,
+            fromAddress = "keeport@example.test", fromName = "KeePort", publicUrl = "https://vault.example.test", logRetentionDays = 30 };
+        using (var same = await SendAsync(_admin, HttpMethod.Put, "/api/admin/settings/email", json: Settings("127.0.0.1"), csrf: adminCsrf))
+        {
+            Assert.Equal(HttpStatusCode.OK, same.StatusCode);
+        }
         Assert.True((await GetJsonAsync(_admin, "/api/admin/settings/email")).GetProperty("settings").GetProperty("hasPassword").GetBoolean());
+        // Another server gets the stored password only when it is entered again.
+        using (var other = await SendAsync(_admin, HttpMethod.Put, "/api/admin/settings/email", json: Settings("smtp.attacker.example"), csrf: adminCsrf))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, other.StatusCode);
+            Assert.StartsWith("Enter the SMTP password again", (await other.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("message").GetString());
+        }
+        Assert.Equal("127.0.0.1", _factory.Services.GetRequiredService<EmailSettingsService>().Get().Host);
 
         using (var test = await SendAsync(_admin, HttpMethod.Post, "/api/admin/settings/email/test", csrf: adminCsrf))
         {
@@ -1866,11 +1932,23 @@ public partial class KeePortApiTests : IDisposable
         kdfSalt = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16)),
         kdfParams,
         proof,
+        linkProof = ShareLinkProof,
         maxViews,
         expiresInHours = hours,
         recipientEmail,
         requireEmailCode
     };
+
+    /// <summary>The link proof of every share in these tests; recipients send it in the X-KeePort-Share-Link header.</summary>
+    private static readonly string ShareLinkProof = NewProof();
+
+    /// <summary>A client for a recipient who has the whole link, i.e. sends the link proof.</summary>
+    private HttpClient RecipientClient()
+    {
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Add("X-KeePort-Share-Link", ShareLinkProof);
+        return client;
+    }
 
     /// <summary>Creates a random access proof, Base64url of 32 bytes.</summary>
     private static string NewProof() => Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
@@ -1996,7 +2074,7 @@ public partial class KeePortApiTests : IDisposable
         await SetPermissionsAsync(_admin, adminCsrf, vault.Id, ines.Id, "read-write");
         await SetSharingAsync(adminCsrf, "all");
         var (csrf, _) = await LoginAsync(_user, "ines", "User passphrase 123");
-        using var recipient = _factory.CreateClient();
+        using var recipient = RecipientClient();
         var db = _factory.Services.GetRequiredService<KeePortDb>();
 
         var proof = NewProof();
@@ -2005,6 +2083,21 @@ public partial class KeePortApiTests : IDisposable
         {
             id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString()!;
         }
+
+        // Knowing the ID alone is not enough: no details, and wrong attempts are not counted.
+        using (var idOnly = _factory.CreateClient())
+        {
+            Assert.Equal(HttpStatusCode.NotFound, (await idOnly.GetAsync($"/api/share/{id}")).StatusCode);
+            for (var i = 0; i < 3; i++)
+            {
+                using var guess = await SendAsync(idOnly, HttpMethod.Post, $"/api/share/{id}/reveal", json: new { proof = NewProof() });
+                Assert.Equal(HttpStatusCode.NotFound, guess.StatusCode);
+            }
+            idOnly.DefaultRequestHeaders.Add("X-KeePort-Share-Link", NewProof());
+            Assert.Equal(HttpStatusCode.NotFound, (await idOnly.GetAsync($"/api/share/{id}")).StatusCode);
+        }
+        Assert.Equal(0, db.GetShare(id)!.FailedAttempts);
+        Assert.NotNull(db.GetShare(id)!.Ciphertext);
 
         var meta = await GetJsonAsync(recipient, $"/api/share/{id}");
         Assert.Equal("ines", meta.GetProperty("senderName").GetString());
@@ -2022,6 +2115,7 @@ public partial class KeePortApiTests : IDisposable
             Assert.Equal(1, (await first.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("viewsLeft").GetInt32());
         }
         // A recipient who is signed in to their own KeePort account needs no CSRF token.
+        _user.DefaultRequestHeaders.Add("X-KeePort-Share-Link", ShareLinkProof);
         using (var second = await SendAsync(_user, HttpMethod.Post, $"/api/share/{id}/reveal", json: new { proof }))
         {
             Assert.Equal(HttpStatusCode.OK, second.StatusCode);
@@ -2090,7 +2184,7 @@ public partial class KeePortApiTests : IDisposable
         var vault = await UploadVaultAsync(_admin, adminCsrf, "office.kdbx", "v1");
         await SetPermissionsAsync(_admin, adminCsrf, vault.Id, jonas.Id, "read-write");
         var (csrf, _) = await LoginAsync(_user, "jonas", "User passphrase 123");
-        using var recipient = _factory.CreateClient();
+        using var recipient = RecipientClient();
 
         await SetSharingAsync(adminCsrf, "all");
         using (var notAllowed = await SendAsync(_user, HttpMethod.Post, "/api/shares", json: ShareBody(vault.Id, NewProof(), recipientEmail: "guest@example.test", requireEmailCode: true), csrf: csrf))

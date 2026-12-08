@@ -146,7 +146,10 @@ public sealed partial class FaviconFetcher : IFaviconFetcher
                 || (b[0] == 0x20 && b[1] == 0x01 && b[2] == 0x0d && b[3] == 0xb8) // documentation 2001:db8::/32
                 || (b[0] == 0x20 && b[1] == 0x01 && b[2] == 0x00 && b[3] == 0x00) // Teredo 2001::/32
                 || (b[0] == 0x20 && b[1] == 0x02)    // 6to4 2002::/16, may embed private IPv4
-                || (b[0] == 0x00 && b[1] == 0x64 && b[2] == 0xff && b[3] == 0x9b)); // NAT64 64:ff9b::/96
+                || (b[0] == 0x00 && b[1] == 0x64 && b[2] == 0xff && b[3] == 0x9b) // NAT64 64:ff9b::/96 and local 64:ff9b:1::/48
+                || (b[0] == 0xfe && (b[1] & 0xc0) == 0xc0) // deprecated site-local fec0::/10
+                || (b[0] == 0x01 && b[1] == 0x00 && b.Skip(2).Take(6).All(/* Zero. */ value => value == 0)) // discard 100::/64
+                || b.Take(12).All(/* Zero. */ value => value == 0)); // IPv4-compatible ::/96, e.g. ::7f00:1
         }
         return false;
     }
@@ -179,6 +182,27 @@ public sealed partial class FaviconFetcher : IFaviconFetcher
 
     /// <inheritdoc />
     public async Task<FaviconResult?> FetchAsync(string host, CancellationToken cancellationToken)
+    {
+        // HttpClient.Timeout ends at the headers; this limit also covers a site that sends its body very slowly.
+        using var total = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        total.CancelAfter(TotalTime);
+        try
+        {
+            return await FetchWithinAsync(host, total.Token);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The time all requests for one icon may take together.</summary>
+    public static readonly TimeSpan TotalTime = TimeSpan.FromSeconds(15);
+
+    /// <summary>Tries /favicon.ico, then the icons the start page links to.</summary>
+    /// <param name="host">The website's host name.</param>
+    /// <param name="cancellationToken">Ends all requests when the total time is up.</param>
+    private async Task<FaviconResult?> FetchWithinAsync(string host, CancellationToken cancellationToken)
     {
         var start = new Uri($"https://{host}/");
         var icon = await TryIconAsync(new Uri(start, "/favicon.ico"), cancellationToken);

@@ -203,6 +203,7 @@ function ShareForm({
         kdfSalt: encrypted.kdfSalt,
         kdfParams: encrypted.kdfParams,
         proof: encrypted.proof,
+        linkProof: encrypted.linkProof,
         maxViews: views,
         expiresInHours: validity,
         recipientEmail: recipient.trim() || null,

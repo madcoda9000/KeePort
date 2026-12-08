@@ -20,7 +20,9 @@ public sealed class SchemaVersionTests : IDisposable
     {
         [1] = "187260569c1a988d5e2f42b1114e7801dc5712c1b389f14659532290637f7c34",
         // 0.35.1: mfa_failures (wrong second-factor codes per account).
-        [2] = "7dc7e3f38d057bf777d682b44019ddbdb4a360c620d4f778d2c75abd352584b2"
+        [2] = "7dc7e3f38d057bf777d682b44019ddbdb4a360c620d4f778d2c75abd352584b2",
+        // 0.35.2: unique index on active vault names, link proof of secret links.
+        [3] = "67c6fae3bae067ef2cec318fe2a0e5b95b3f4f9654e1b685734c1d790fdcbea8"
     };
 
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "keeport-schema-" + Guid.NewGuid().ToString("N"));
@@ -45,6 +47,29 @@ public sealed class SchemaVersionTests : IDisposable
         db.Initialize();
         Assert.Equal(KeePortDb.SchemaVersion.ToString(CultureInfo.InvariantCulture), ReadState("schema_version"));
         Assert.Equal("2026-11-24T00:00:00Z", ReadState("login_stats_since"));
+    }
+
+    /// <summary>Data from before 0.35.2 with two active vaults of the same name gets unique names.</summary>
+    [Fact]
+    public void DuplicateActiveVaultNamesAreRenamed()
+    {
+        using (var db = Create())
+        {
+            db.Initialize();
+        }
+        Execute("""
+            DROP INDEX idx_vault_files_active_name;
+            UPDATE app_state SET value = '2' WHERE key = 'schema_version';
+            INSERT INTO vault_files (id, name, stored_name, size, sha256, revision, etag, created_at, updated_at)
+            VALUES ('a', 'Family.kdbx', 'a.kdbx', 1, 'x', 1, '"1"', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z'),
+                   ('b', 'family.kdbx', 'b.kdbx', 1, 'x', 1, '"1"', '2026-12-02T00:00:00Z', '2026-12-02T00:00:00Z'),
+                   ('c', 'FAMILY.kdbx', 'c.kdbx', 1, 'x', 1, '"1"', '2026-12-03T00:00:00Z', '2026-12-03T00:00:00Z');
+            """);
+        using var again = Create();
+        again.Initialize();
+        Assert.Equal("Family.kdbx", again.GetVaultFile("a")!.Name);
+        Assert.Equal("family (2).kdbx", again.GetVaultFile("b")!.Name);
+        Assert.Equal("FAMILY (3).kdbx", again.GetVaultFile("c")!.Name);
     }
 
     /// <summary>Data of a newer layout stops the start with a clear message and stays as it was.</summary>

@@ -32,7 +32,7 @@ public sealed partial class KeePortDb : IDisposable
     /// <c>DatabaseLayoutMatchesTheSchemaVersion</c> fails until it is raised. An older KeePort refuses to start on data
     /// of a newer layout instead of running on columns it does not know.
     /// </summary>
-    public const int SchemaVersion = 2;
+    public const int SchemaVersion = 3;
 
     /// <summary>The app_state key with the database layout version.</summary>
     private const string SchemaVersionKey = "schema_version";
@@ -57,7 +57,7 @@ public sealed partial class KeePortDb : IDisposable
             PRAGMA foreign_keys = ON;
             PRAGMA busy_timeout = 5000;
             """);
-        EnsureNotNewer(connection);
+        var storedSchema = EnsureNotNewer(connection);
 
         Execute(connection, """
             CREATE TABLE IF NOT EXISTS users (
@@ -215,19 +215,66 @@ public sealed partial class KeePortDb : IDisposable
             new SqliteParameter("@schema", SchemaVersion.ToString(System.Globalization.CultureInfo.InvariantCulture)),
             new SqliteParameter("@versionKey", KeePortVersionKey),
             new SqliteParameter("@version", KeePort.Api.Services.ServerInfo.CurrentVersion));
+        EnsureUniqueActiveVaultNames(connection);
+        if (storedSchema is < 3)
+        {
+            // Once, when coming from before 0.35.2: rebuilds the file without free pages that may still hold deleted
+            // e-mail bodies, codes or secret links (secure_delete only covers what is deleted from now on).
+            Execute(connection, "VACUUM;");
+        }
         EnsureSetupToken();
+    }
+
+    /// <summary>
+    /// Makes active vault names unique (ignoring case), which WebDAV relies on to find a vault by its name. Older
+    /// versions could restore a vault from the recycle bin next to a new one with the same name; the later one gets
+    /// " (2)", " (3)" … before ".kdbx".
+    /// </summary>
+    /// <param name="connection">An open connection to the database.</param>
+    private static void EnsureUniqueActiveVaultNames(SqliteConnection connection)
+    {
+        var names = new List<(string Id, string Name)>();
+        using (var command = connection.CreateCommand())
+        {
+            command.CommandText = "SELECT id, name FROM vault_files WHERE deleted_at IS NULL ORDER BY created_at, id;";
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                names.Add((reader.GetString(0), reader.GetString(1)));
+            }
+        }
+        var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (id, name) in names)
+        {
+            if (taken.Add(name))
+            {
+                continue;
+            }
+            var stem = name.EndsWith(".kdbx", StringComparison.OrdinalIgnoreCase) ? name[..^5] : name;
+            var number = 2;
+            string candidate;
+            do
+            {
+                candidate = $"{stem} ({number++}).kdbx";
+            }
+            while (taken.Contains(candidate));
+            taken.Add(candidate);
+            Execute(connection, "UPDATE vault_files SET name = @name WHERE id = @id;", new SqliteParameter("@name", candidate), new SqliteParameter("@id", id));
+        }
+        Execute(connection, "CREATE UNIQUE INDEX IF NOT EXISTS idx_vault_files_active_name ON vault_files(name COLLATE NOCASE) WHERE deleted_at IS NULL;");
     }
 
     /// <summary>Stops when the data has a newer layout than this KeePort knows, before anything is changed.</summary>
     /// <param name="connection">An open connection to the database.</param>
     /// <exception cref="DataTooNewException">The layout is newer.</exception>
-    private void EnsureNotNewer(SqliteConnection connection)
+    /// <returns>The layout version of existing data (1 when it has none), or null for a new database.</returns>
+    private int? EnsureNotNewer(SqliteConnection connection)
     {
         using var command = connection.CreateCommand();
         command.CommandText = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'app_state';";
         if (command.ExecuteScalar() is null)
         {
-            return;
+            return null;
         }
         command.CommandText = "SELECT key, value FROM app_state WHERE key IN ('schema_version', 'keeport_version');";
         int? stored = null;
@@ -250,6 +297,7 @@ public sealed partial class KeePortDb : IDisposable
         {
             throw new DataTooNewException(DataDir, stored.Value, version);
         }
+        return stored ?? 1;
     }
 
     /// <summary>Adds a column only when an existing database is missing it.</summary>
@@ -1287,7 +1335,28 @@ public sealed partial class KeePortDb : IDisposable
     private static object DbValue(object? value) => value ?? DBNull.Value;
 
     /// <summary>Creates an unopened SQLite connection with the configured connection string.</summary>
-    private SqliteConnection Open() => new(_connectionString);
+    private SqliteConnection Open()
+    {
+        var connection = new SqliteConnection(_connectionString);
+        connection.StateChange += SecureDelete;
+        return connection;
+    }
+
+    /// <summary>
+    /// Turns on secure_delete for every opened connection, so SQLite overwrites deleted content (sent e-mails with
+    /// links and codes, secret links) instead of leaving it in free pages of the file.
+    /// </summary>
+    /// <param name="sender">The connection.</param>
+    /// <param name="e">The state change.</param>
+    private static void SecureDelete(object sender, System.Data.StateChangeEventArgs e)
+    {
+        if (e.CurrentState == System.Data.ConnectionState.Open && sender is SqliteConnection connection)
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = "PRAGMA secure_delete = ON;";
+            command.ExecuteNonQuery();
+        }
+    }
 
     /// <summary>Executes a parameterized SQL command on an open connection.</summary>
     /// <param name="connection">The open SQLite connection on which to execute the command.</param>

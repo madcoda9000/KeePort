@@ -54,6 +54,24 @@ public sealed class GitHubUpdateFeed : IUpdateFeed, IDisposable
     /// <param name="cancellationToken">A token that cancels the request.</param>
     public async Task<UpdateFeedResponse> FetchAsync(string? etag, CancellationToken cancellationToken)
     {
+        // HttpClient.Timeout ends at the headers; this limit also covers a slowly sent body.
+        using var total = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        total.CancelAfter(TimeSpan.FromSeconds(30));
+        try
+        {
+            return await FetchWithinAsync(etag, total.Token);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new HttpRequestException("GitHub did not answer in time.");
+        }
+    }
+
+    /// <summary>Reads the release list within the time limit of <see cref="FetchAsync"/>.</summary>
+    /// <param name="etag">The ETag of the last successful answer, if any.</param>
+    /// <param name="cancellationToken">Ends the request when the time is up.</param>
+    private async Task<UpdateFeedResponse> FetchWithinAsync(string? etag, CancellationToken cancellationToken)
+    {
         using var request = new HttpRequestMessage(HttpMethod.Get, ReleaseFeed.ApiUrl);
         if (!string.IsNullOrEmpty(etag) && EntityTagHeaderValue.TryParse(etag, out var tag))
         {

@@ -107,11 +107,14 @@ builder.Services.AddRateLimiter(options =>
     // Limits the public routes of shared secrets to 30 requests per minute and client, against guessing.
     // <param name="context">The current HTTP request and response context.</param>
     options.AddPolicy(ShareEndpoints.PublicRateLimitPolicy, context => PerIpLimit(context, 30, 0));
-   // Applies the WebDAV quota only to requests under the WebDAV path.
+   // Applies the WebDAV quota to WebDAV requests and to vault saves from the web vault.
     // <param name="context">The current HTTP request and response context.</param>
     options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, (string, long)>(context =>
     {
-        if (!context.Request.Path.StartsWithSegments("/webdav", StringComparison.OrdinalIgnoreCase))
+        // Saving a vault through the web vault counts like a WebDAV request: stale saves create conflict copies.
+        var vaultSave = HttpMethods.IsPut(context.Request.Method) && RequestBodyLimits.AllowsFile(context.Request)
+            && context.Request.Path.StartsWithSegments("/api/vault/files", StringComparison.OrdinalIgnoreCase);
+        if (!vaultSave && !context.Request.Path.StartsWithSegments("/webdav", StringComparison.OrdinalIgnoreCase))
         {
             return RateLimitPartition.GetNoLimiter(("non-webdav", 0L));
         }
@@ -274,6 +277,11 @@ app.Use(async (context, next) =>
         // Shared secrets must not be cached, indexed or linked to from search results.
         context.Response.Headers.CacheControl = "no-store";
         context.Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
+    }
+    else if (path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase) || path.StartsWith("/webdav", StringComparison.OrdinalIgnoreCase))
+    {
+        // API answers and vault files stay out of the browser's disk cache, also after signing out.
+        context.Response.Headers.CacheControl = "no-store";
     }
     await next();
 });

@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.35.2] - 2026-12-08
 
+Second part of the fixes from the security review before 1.0: vaults, WebDAV, secret links and the web pages.
+
+### Security
+
+- **Secret links need the whole link.** Knowing a share's ID (for example from a reverse proxy's access log) was enough to lock it with ten wrong attempts, to send the recipient five code e-mails, and to see the sender's name. The recipient's browser now also sends a proof derived from the key in the link; without it a share looks as if it did not exist, and wrong attempts are not counted. Links made before this version keep working as before.
+- **The key of a secret link is removed from the address bar** and the browser history when the recipient opens it.
+- **Conflict copies are limited to 10 per vault.** Someone with write access could fill the disk with outdated saves of up to 200 MB each; further outdated saves are now refused without a copy, with a message to reload the vault. Saving through the web vault counts towards the WebDAV request limit.
+- **One active vault per name.** A vault restored from the recycle bin could get the same name as a newer one, and WebDAV then found one of the two at random. The restore is now refused, the database enforces unique names, and existing duplicates get " (2)", " (3)" … at the first start.
+- **WebDAV no longer tells which vault names exist:** a vault without read access answers like a name that does not exist.
+- **Vault files and API answers are no longer stored in the browser's cache** (`Cache-Control: no-store`); before, a downloaded vault file could stay on disk after signing out.
+- **Deleted content is overwritten in the database** (`secure_delete`), and the database in a backup is rebuilt without free pages, so sent e-mails with links and codes no longer survive in backups. The data folder is compacted once when updating.
+- **The SMTP password must be entered again** when the server, port, security or username changes, so a stolen admin session cannot send it to another server with "Send test e-mail".
+- Website icons: requests to more private IPv6 ranges are refused, all requests for one icon must finish within 15 seconds (also a slowly sent body), and an icon opened on its own is a download. The update check has a time limit for the whole answer too.
+- The CSV export of the restore preview protects cells against spreadsheet formulas, like the audit log export.
+
+### Changed
+
+- **The web vault locks after the auto-lock time without use also while its tab is in front**, not only in the background. A key, click, touch or scroll starts the time again; a computer waking from sleep after the time locks at once.
+- Expired temporary WebDAV uploads are removed daily, also those of revoked app passwords.
+- The database layout version is now 3.
+
 ### Fixed
 
 - The release workflow started the image without an admin port to check it, which 0.35.1 refuses, so the GitHub release of 0.35.1 had to be created by hand. The check now sets the admin port like `docker-compose.yml`.
@@ -900,6 +921,7 @@ First beta release.
 - Login and setup share a configurable per-IP rate limit; session checks and sign-out are exempt. WebDAV has a separate configurable limit applied before authentication.
 - Admin accounts can only sign in to the Admin console; Vault and WebDAV require a separate user account. Admin sessions are scoped to the Admin API, so existing admins need to sign in again after updating.
 
+[0.35.2]: https://github.com/madcoda9000/KeePort/compare/v0.35.1...v0.35.2
 [0.35.1]: https://github.com/madcoda9000/KeePort/compare/v0.35.0...v0.35.1
 [0.35.0]: https://github.com/madcoda9000/KeePort/compare/v0.34.0...v0.35.0
 [0.34.0]: https://github.com/madcoda9000/KeePort/compare/v0.33.4...v0.34.0

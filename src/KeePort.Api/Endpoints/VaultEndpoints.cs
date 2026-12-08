@@ -68,6 +68,8 @@ public static class VaultEndpoints
                 return Results.Json(new ErrorResponse("favicon_not_found", "The website has no icon KeePort could download, or it cannot be reached from the server."), statusCode: StatusCodes.Status404NotFound);
             }
             context.Response.Headers.CacheControl = "no-store";
+            // The image comes from another site; opened on its own it is a download, never a page of this origin.
+            context.Response.Headers.ContentDisposition = "attachment";
             return Results.File(icon.Data, icon.ContentType);
         }).RequireRateLimiting(FaviconRateLimitPolicy);
 
@@ -178,7 +180,7 @@ public static class VaultEndpoints
                 VaultWriteStatus.NotFound => Results.NotFound(new ErrorResponse("not_found", "Vault file not found.")),
                 VaultWriteStatus.Forbidden => Results.Json(new ErrorResponse("forbidden", "You do not have write access to this vault."), statusCode: StatusCodes.Status403Forbidden),
                 VaultWriteStatus.Conflict => Results.Json(
-                    new ErrorResponse("conflict", VaultService.ConflictCopyMessage, result.CurrentETag),
+                    new ErrorResponse("conflict", VaultService.ConflictMessage(result), result.CurrentETag),
                     statusCode: StatusCodes.Status409Conflict),
                 _ => throw new InvalidOperationException("Unexpected vault write status.")
             };
@@ -215,7 +217,8 @@ public static class VaultEndpoints
         else if (result.Status == VaultWriteStatus.Conflict)
         {
             audit.Record(context, AuditActions.VaultConflictCopy, success: false, actor: user, targetType: "vault", targetId: file.Id, targetName: file.Name,
-                details: $"{client} · saved as a conflict copy, the vault changed in between");
+                details: result.CopyKept ? $"{client} · saved as a conflict copy, the vault changed in between"
+                    : $"{client} · not kept, the vault changed in between and has {VaultService.MaxConflictCopies} conflict copies");
         }
     }
 

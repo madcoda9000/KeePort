@@ -23,6 +23,8 @@ public sealed record ShareRecord
     public required string KdfSalt { get; init; }
     public string? KdfParams { get; init; }
     public required string ProofHash { get; init; }
+    /// <summary>The SHA-256 hash of the link proof; null for shares made before 0.35.2.</summary>
+    public string? LinkProofHash { get; init; }
     public string? RecipientEmail { get; init; }
     public bool RequireEmailCode { get; init; }
     public bool SentByEmail { get; init; }
@@ -57,6 +59,7 @@ public sealed record ShareRecord
 /// <param name="KdfSalt">The salt of the key derivation, Base64.</param>
 /// <param name="KdfParams">The Argon2 parameters when a recipient password is used, otherwise null.</param>
 /// <param name="ProofHash">The SHA-256 hash of the access proof.</param>
+/// <param name="LinkProofHash">The SHA-256 hash of the proof derived from the link key alone.</param>
 /// <param name="RecipientEmail">The recipient's address, for sending the link or a code.</param>
 /// <param name="RequireEmailCode">Whether the recipient must enter a code sent to that address.</param>
 /// <param name="MaxViews">How often the secret can be revealed.</param>
@@ -72,6 +75,7 @@ public sealed record NewShare(
     string KdfSalt,
     string? KdfParams,
     string ProofHash,
+    string? LinkProofHash,
     string? RecipientEmail,
     bool RequireEmailCode,
     int MaxViews,
@@ -84,7 +88,7 @@ public sealed partial class KeePortDb
         s.id, s.owner_user_id, u.username, s.vault_file_id, f.name, s.entry_uuid, s.label, s.ciphertext, s.iv, s.kdf_salt,
         s.kdf_params, s.proof_hash, s.recipient_email, s.require_email_code, s.sent_by_email, s.max_views, s.view_count,
         s.failed_attempts, s.code_hash, s.code_expires_at, s.code_sent_at, s.codes_sent, s.created_at, s.expires_at,
-        s.revoked_at, s.last_viewed_at, s.ended_at, s.end_reason
+        s.revoked_at, s.last_viewed_at, s.ended_at, s.end_reason, s.link_proof_hash
         """;
 
     private const string ShareFrom = "FROM shares s JOIN users u ON u.id = s.owner_user_id LEFT JOIN vault_files f ON f.id = s.vault_file_id";
@@ -135,6 +139,7 @@ public sealed partial class KeePortDb
                 vault_file_id TEXT PRIMARY KEY
             );
             """);
+        EnsureColumn("shares", "link_proof_hash", "TEXT NULL");
     }
 
     /// <summary>Stores a new share.</summary>
@@ -145,8 +150,8 @@ public sealed partial class KeePortDb
         connection.Open();
         Execute(connection, """
             INSERT INTO shares (id, owner_user_id, vault_file_id, entry_uuid, label, ciphertext, iv, kdf_salt, kdf_params, proof_hash,
-                recipient_email, require_email_code, max_views, created_at, expires_at)
-            VALUES (@id, @owner, @vault, @entry, @label, @ciphertext, @iv, @salt, @params, @proof, @email, @code, @max, @now, @expires);
+                link_proof_hash, recipient_email, require_email_code, max_views, created_at, expires_at)
+            VALUES (@id, @owner, @vault, @entry, @label, @ciphertext, @iv, @salt, @params, @proof, @linkProof, @email, @code, @max, @now, @expires);
             """,
             new SqliteParameter("@id", share.Id),
             new SqliteParameter("@owner", share.OwnerUserId),
@@ -158,6 +163,7 @@ public sealed partial class KeePortDb
             new SqliteParameter("@salt", share.KdfSalt),
             new SqliteParameter("@params", (object?)share.KdfParams ?? DBNull.Value),
             new SqliteParameter("@proof", share.ProofHash),
+            new SqliteParameter("@linkProof", (object?)share.LinkProofHash ?? DBNull.Value),
             new SqliteParameter("@email", (object?)share.RecipientEmail ?? DBNull.Value),
             new SqliteParameter("@code", share.RequireEmailCode ? 1 : 0),
             new SqliteParameter("@max", share.MaxViews),
@@ -450,7 +456,8 @@ public sealed partial class KeePortDb
             RevokedAt = Date(24),
             LastViewedAt = Date(25),
             EndedAt = Date(26),
-            EndReason = Text(27)
+            EndReason = Text(27),
+            LinkProofHash = Text(28)
         };
     }
 }

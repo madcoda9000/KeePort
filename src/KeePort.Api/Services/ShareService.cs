@@ -21,8 +21,9 @@ public sealed record ShareSettings(string Mode, int MaxDays, int MaxViews, bool 
 
 /// <summary>
 /// The rules and checks of sharing: who may share, from which vault, with which limits, and the format of the
-/// encrypted data the browser sends. The server never sees the key; it only stores ciphertext and a hash of an access
-/// proof derived from the key.
+/// encrypted data the browser sends. The server stores only ciphertext and hashes of two proofs derived from the key: the
+/// link proof (the caller has the whole link) and the access proof (with the recipient password). It sees the key only
+/// when it e-mails the link itself (way B), which needs a recipient password.
 /// </summary>
 /// <param name="db">The SQLite store for KeePort metadata.</param>
 public sealed partial class ShareService(KeePortDb db)
