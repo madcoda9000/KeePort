@@ -1338,22 +1338,24 @@ public sealed partial class KeePortDb : IDisposable
     private SqliteConnection Open()
     {
         var connection = new SqliteConnection(_connectionString);
-        connection.StateChange += SecureDelete;
+        connection.StateChange += Configure;
         return connection;
     }
 
     /// <summary>
-    /// Turns on secure_delete for every opened connection, so SQLite overwrites deleted content (sent e-mails with
-    /// links and codes, secret links) instead of leaving it in free pages of the file.
+    /// Sets up every opened connection: secure_delete, so SQLite overwrites deleted content (sent e-mails with links and
+    /// codes, secret links) instead of leaving it in free pages of the file; and busy_timeout, which SQLite keeps per
+    /// connection, so a write that meets another one waits in SQLite's own fine-grained loop instead of the slower
+    /// retries of Microsoft.Data.Sqlite (50 parallel saves took 7 seconds instead of under one).
     /// </summary>
     /// <param name="sender">The connection.</param>
     /// <param name="e">The state change.</param>
-    private static void SecureDelete(object sender, System.Data.StateChangeEventArgs e)
+    private static void Configure(object sender, System.Data.StateChangeEventArgs e)
     {
         if (e.CurrentState == System.Data.ConnectionState.Open && sender is SqliteConnection connection)
         {
             using var command = connection.CreateCommand();
-            command.CommandText = "PRAGMA secure_delete = ON;";
+            command.CommandText = "PRAGMA secure_delete = ON; PRAGMA busy_timeout = 5000;";
             command.ExecuteNonQuery();
         }
     }

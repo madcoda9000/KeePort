@@ -9,7 +9,7 @@ Keep this file in sync with the extension: permissions, behaviour and the privac
 |---|---|
 | Name | KeePort Connect |
 | Chrome Web Store | https://chromewebstore.google.com/detail/keeport-connect/ffjhbcoajeocklbenmjalhmbjiadcikg (ID `ffjhbcoajeocklbenmjalhmbjiadcikg`, public since 0.32.4) |
-| addons.mozilla.org | https://addons.mozilla.org/firefox/addon/keeport-connect/ (in review) |
+| addons.mozilla.org | https://addons.mozilla.org/firefox/addon/keeport-connect/ (public since 0.32.4, approved 2026-12-08) |
 | Package for Chrome | `keeport-connect-chromium-<version>.zip` from the GitHub release |
 | Package for Firefox | `keeport-connect-firefox-<version>.zip` and `keeport-connect-source-<version>.zip` |
 | Homepage | https://github.com/madcoda9000/KeePort |

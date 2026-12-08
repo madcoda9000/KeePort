@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.35.4] - 2026-12-08
+
+### Added
+
+- **KeePort Connect is on [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/keeport-connect/)**, so Firefox installs it with one click, keeps it after a restart and updates it itself. README, deployment guide, wiki and the store texts link to it; loading the add-on by hand is no longer needed.
+- **[Security review before 1.0](docs/SECURITY-REVIEW-1.0.md):** what was checked, how, what was found and how each finding was fixed in 0.35.1 to 0.35.3, and which minor points are accepted and why. It is linked from the README's security model and from SECURITY.md.
+
+### Fixed
+
+- **Writes that arrive at the same time no longer slow each other down.** SQLite's wait for a locked database was set for one connection only; every other connection retried with long pauses, so 50 simultaneous saves (for example several KeePass apps syncing, or many sign-ins) took about 7 seconds instead of a fraction of one. Found with a new load check: 50 accounts, a vault with 5,000 entries and 10,000 audit log entries — unlocking takes about 2.5 seconds in the web vault, saving about 2.2 seconds, and every page of the admin console well under one second.
+
 ## [0.35.3] - 2026-12-08
 
 Last part of the fixes from the security review before 1.0: backup, restore and operation.
@@ -940,6 +951,7 @@ First beta release.
 - Login and setup share a configurable per-IP rate limit; session checks and sign-out are exempt. WebDAV has a separate configurable limit applied before authentication.
 - Admin accounts can only sign in to the Admin console; Vault and WebDAV require a separate user account. Admin sessions are scoped to the Admin API, so existing admins need to sign in again after updating.
 
+[0.35.4]: https://github.com/madcoda9000/KeePort/compare/v0.35.3...v0.35.4
 [0.35.3]: https://github.com/madcoda9000/KeePort/compare/v0.35.2...v0.35.3
 [0.35.2]: https://github.com/madcoda9000/KeePort/compare/v0.35.1...v0.35.2
 [0.35.1]: https://github.com/madcoda9000/KeePort/compare/v0.35.0...v0.35.1

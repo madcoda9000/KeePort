@@ -41,4 +41,4 @@ Out of scope:
 
 ## How KeePort is built to stay safe
 
-The design — vaults decrypted only in the browser, the server never receiving master passwords, the admin console kept off the internet — is described in the [security model](README.md#-security-model) in the README.
+The design — vaults decrypted only in the browser, the server never receiving master passwords, the admin console kept off the internet — is described in the [security model](README.md#-security-model) in the README. The [security review before 1.0](docs/SECURITY-REVIEW-1.0.md) describes what was checked, what was found and how each finding was fixed.
