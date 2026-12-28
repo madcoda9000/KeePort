@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.1] - 2026-12-28
+
+### Added
+
+- `docs/DOCKERHUB.md` holds the short description and the overview for the Docker Hub page (quick start, tags, links), ready to paste; Docker Hub does not take them from GitHub.
+
 ## [1.0.0] - 2026-12-28
 
 KeePort 1.0 is the first stable release. It adds no new features compared with 0.36.0; what changes is the promise that comes with it.
@@ -997,6 +1003,7 @@ First beta release.
 - Login and setup share a configurable per-IP rate limit; session checks and sign-out are exempt. WebDAV has a separate configurable limit applied before authentication.
 - Admin accounts can only sign in to the Admin console; Vault and WebDAV require a separate user account. Admin sessions are scoped to the Admin API, so existing admins need to sign in again after updating.
 
+[1.0.1]: https://github.com/madcoda9000/KeePort/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/madcoda9000/KeePort/compare/v0.36.0...v1.0.0
 [0.36.0]: https://github.com/madcoda9000/KeePort/compare/v0.35.5...v0.36.0
 [0.35.5]: https://github.com/madcoda9000/KeePort/compare/v0.35.4...v0.35.5
