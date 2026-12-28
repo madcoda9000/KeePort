@@ -83,13 +83,28 @@ export function openOptions() {
 }
 
 /**
- * Runs a function in the top frame of a tab. Only possible right after the user opened the popup (activeTab).
+ * Runs a function in every frame of a tab the extension may reach: frames of the page's own origin after the user opened
+ * the popup or pressed a shortcut there (activeTab), and frames of sites the user allowed. Frames it may not reach are
+ * left out.
  * @param tabId - The tab.
+ * @param func - A self-contained function without arguments; it is serialized, so it must not use anything from outside.
+ * @returns Each frame's ID with the function's result; frames where it returned nothing are left out.
+ */
+export async function runInFrames<R>(tabId: number, func: () => R): Promise<{ frameId: number; result: R }[]> {
+  const results = await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func });
+  return results.flatMap(/** Keeps frames with a result. @param r - One frame's result. */ (r) =>
+    r.result === undefined || r.result === null ? [] : [{ frameId: r.frameId, result: r.result as R }]);
+}
+
+/**
+ * Runs a function in one frame of a tab.
+ * @param tabId - The tab.
+ * @param frameId - The frame; 0 is the top document.
  * @param func - A self-contained function; it is serialized, so it must not use anything from outside.
  * @param args - Its arguments.
  */
-export async function runInTab<A extends unknown[], R>(tabId: number, func: (...args: A) => R, args: A): Promise<R | undefined> {
-  const [result] = await chrome.scripting.executeScript({ target: { tabId, allFrames: false }, func, args });
+export async function runInFrame<A extends unknown[], R>(tabId: number, frameId: number, func: (...args: A) => R, args: A): Promise<R | undefined> {
+  const [result] = await chrome.scripting.executeScript({ target: { tabId, frameIds: [frameId] }, func, args });
   return result?.result as R | undefined;
 }
 

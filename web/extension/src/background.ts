@@ -1,5 +1,9 @@
-import type { BackgroundRequest, HostRequest } from './lib/messages.ts';
+import type { BackgroundRequest, EntrySummary, HostRequest, HostStatus, Reply } from './lib/messages.ts';
 import { loadSettings } from './lib/browser-api.ts';
+import { fillEntry, probeFrames } from './lib/autofill.ts';
+import { entryForShortcut, shortcutTask } from './lib/frames.ts';
+import { browserLanguage, translate } from '../../shared/i18n/core.ts';
+import messages from './i18n/extension.ts';
 import type { VaultHost } from './host/vault-host.ts';
 
 /**
@@ -10,6 +14,7 @@ import type { VaultHost } from './host/vault-host.ts';
  */
 
 const AUTOLOCK_ALARM = 'keeport-autolock';
+const FILL_COMMAND = 'fill-login';
 const OFFSCREEN_URL = 'offscreen.html';
 const usesOffscreen = typeof chrome.offscreen !== 'undefined';
 let inlineHost: Promise<VaultHost> | null = null;
@@ -110,4 +115,89 @@ chrome.runtime.onStartup.addListener(/** Locks on browser start. */ () => {
 
 chrome.idle.onStateChanged.addListener(/** Locks when the screen is locked. @param state - The new idle state. */ (state) => {
   if (state === 'locked') void lockVaults();
+});
+
+/**
+ * Asks the vault host from the background script: in Firefox it runs here, in Chromium in the offscreen document, which
+ * exists only while something is unlocked or was unlocked since the browser started.
+ * @param request - The request.
+ */
+async function askVault<T>(request: HostRequest): Promise<Reply<T>> {
+  if (!usesOffscreen) return (await firefoxHost()).handle(request) as Promise<Reply<T>>;
+  if (!(await chrome.offscreen.hasDocument())) return { ok: false, error: 'not_unlocked' };
+  try {
+    return ((await chrome.runtime.sendMessage(request)) as Reply<T> | undefined) ?? { ok: false, error: 'unknown' };
+  } catch (error) {
+    return { ok: false, error: 'unknown', detail: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+/**
+ * Opens the popup, e.g. to unlock or to choose between several entries; a click on the icon does the same.
+ * @param tabId - The tab, for the hint on the icon when the browser cannot open the popup itself.
+ */
+async function openPopup(tabId: number | undefined): Promise<void> {
+  try {
+    await chrome.action.openPopup();
+  } catch {
+    // Older browsers open the popup only on a click: the icon says so.
+    await showResult(tabId, false);
+  }
+}
+
+/**
+ * Shows the result of the shortcut on the icon for a few seconds, since there is no popup to say it.
+ * @param tabId - The tab.
+ * @param ok - Whether the login was filled.
+ */
+async function showResult(tabId: number | undefined, ok: boolean): Promise<void> {
+  if (tabId === undefined) return;
+  const language = browserLanguage();
+  await chrome.action.setBadgeBackgroundColor({ tabId, color: ok ? '#16a34a' : '#dc2626' });
+  await chrome.action.setBadgeText({ tabId, text: ok ? '✓' : '!' });
+  await chrome.action.setTitle({ tabId, title: translate(messages, ok ? 'badgeFilled' : 'badgeFailed', undefined, language) });
+  setTimeout(/** Clears the result again. */ () => {
+    void chrome.action.setBadgeText({ tabId, text: '' }).catch(/** The tab may be gone. */ () => undefined);
+    void chrome.action.setTitle({ tabId, title: '' }).catch(/** The tab may be gone. */ () => undefined);
+  }, 3000);
+}
+
+/**
+ * The fill shortcut: fills the page right away when exactly one entry clearly fits it, otherwise opens the popup to
+ * unlock, to choose, or to answer a question (http:// page, another subdomain, a login frame of another site). The
+ * shortcut counts like a click on the icon, so the browser grants access to the tab (activeTab).
+ * @param tab - The tab the shortcut was pressed in.
+ */
+async function fillByShortcut(tab: chrome.tabs.Tab | undefined): Promise<void> {
+  const current = tab?.id !== undefined ? tab : (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
+  if (current?.id === undefined || !current.url || !/^https?:/.test(current.url)) {
+    await showResult(current?.id, false);
+    return;
+  }
+  const status = await askVault<HostStatus>({ target: 'host', type: 'status' });
+  if (!status.ok || status.value.unlocked.length === 0) return openPopup(current.id);
+  const matches = await askVault<EntrySummary[]>({ target: 'host', type: 'match', url: current.url });
+  const entry = matches.ok ? entryForShortcut(matches.value) : null;
+  if (!entry) return openPopup(current.id);
+  await restartAutolock();
+  try {
+    const task = shortcutTask(await probeFrames(current.id), entry);
+    if (task === 'needs-access') return openPopup(current.id);
+    if (task === null) {
+      await showResult(current.id, false);
+      return;
+    }
+    const outcome = await fillEntry(askVault, current.id, entry, task);
+    await showResult(current.id, outcome.kind === 'filled' && ['filled', 'totp', 'password-only', 'username-only'].includes(outcome.result));
+  } catch {
+    await showResult(current.id, false);
+  }
+}
+
+chrome.commands.onCommand.addListener(/**
+ * Runs a keyboard shortcut; the popup shortcut (_execute_action) is handled by the browser itself.
+ * @param command - The shortcut's name.
+ * @param tab - The tab it was pressed in.
+ */ (command, tab) => {
+  if (command === FILL_COMMAND) void fillByShortcut(tab);
 });

@@ -7,8 +7,9 @@ import { Button } from '@/components/ui/button';
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
-import { activeTab, askBackground, askHost, loadSettings, openOptions, openPopupWindow, runInTab } from '@/lib/browser-api';
-import { fillLoginForm, type FillResult } from '@/lib/fill';
+import { activeTab, askBackground, askHost, loadSettings, openOptions, openPopupWindow, requestHostAccess } from '@/lib/browser-api';
+import { fillEntry } from '@/lib/autofill';
+import type { FillResult } from '@/lib/fill';
 import type { EntrySummary, ErrorCode, HostStatus, Reply } from '@/lib/messages';
 import { isConfigured, type Settings } from '@/lib/settings';
 import messages from '@/i18n/extension';
@@ -233,7 +234,7 @@ function Unlocked({ settings, status, onStatus, onNotice, errorText, onUnlockAno
   const [matches, setMatches] = useState<EntrySummary[]>([]);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<EntrySummary[]>([]);
-  const [confirm, setConfirm] = useState<EntrySummary | null>(null);
+  const [confirm, setConfirm] = useState<Confirmation | null>(null);
   const [form, setForm] = useState<FormTarget | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -292,12 +293,14 @@ function Unlocked({ settings, status, onStatus, onNotice, errorText, onUnlockAno
   }
 
   /**
-   * Fills the entry into the page, after checking again that it fits the page in the tab right now.
+   * Fills the entry into the page, after checking again that it fits the page in the tab right now. Asks first when the
+   * page is http:// for an https:// entry, when the entry fits only through the registrable domain (another subdomain
+   * of the same site), and before reaching a login frame of another site for the first time.
    * @param entry - The entry.
    * @param mode - Username and password, or the TOTP code.
-   * @param confirmed - Whether the user accepted filling an unencrypted page.
+   * @param accepted - The questions the user has already answered with yes.
    */
-  async function fill(entry: EntrySummary, mode: 'login' | 'totp', confirmed = false) {
+  async function fill(entry: EntrySummary, mode: 'login' | 'totp', accepted: Confirmation['reason'][] = []) {
     void askBackground({ target: 'background', type: 'activity' });
     const current = await activeTab();
     if (!current?.id || !current.url || !/^https?:/.test(current.url)) {
@@ -311,28 +314,32 @@ function Unlocked({ settings, status, onStatus, onNotice, errorText, onUnlockAno
       onNotice({ kind: 'error', text: t('noMatches') });
       return;
     }
-    if (fresh.insecurePage && !confirmed) {
-      setConfirm(fresh);
+    if (fresh.insecurePage && !accepted.includes('insecure')) {
+      setConfirm({ entry: fresh, mode, reason: 'insecure', accepted });
+      return;
+    }
+    if (fresh.match === 'domain' && !accepted.includes('domain')) {
+      setConfirm({ entry: fresh, mode, reason: 'domain', accepted, host: siteHost(fresh.url), pageHost: siteHost(current.url) });
       return;
     }
     setConfirm(null);
-    let result: FillResult | undefined;
+    let outcome;
     try {
-      if (mode === 'totp') {
-        const code = await askHost<{ code: string }>({ target: 'host', type: 'totp', vault: entry.vault, id: entry.id });
-        if (!code.ok) return fail(code);
-        result = await runInTab(current.id, fillLoginForm, [null, null, code.value.code]);
-      } else {
-        const user = await askHost<string>({ target: 'host', type: 'reveal', vault: entry.vault, id: entry.id, field: 'username' });
-        const pass = await askHost<string>({ target: 'host', type: 'reveal', vault: entry.vault, id: entry.id, field: 'password' });
-        if (!user.ok) return fail(user);
-        if (!pass.ok) return fail(pass);
-        result = await runInTab(current.id, fillLoginForm, [user.value || null, pass.value || null, null]);
-      }
+      outcome = await fillEntry(askHost, current.id, fresh, mode);
     } catch {
       onNotice({ kind: 'error', text: t('cannotFill') });
       return;
     }
+    if (outcome.kind === 'failed') return fail(outcome.reply);
+    if (outcome.kind === 'needs-access') {
+      if (accepted.includes('access')) {
+        onNotice({ kind: 'error', text: t('frameAccessDenied') });
+        return;
+      }
+      setConfirm({ entry: fresh, mode, reason: 'access', accepted, host: outcome.host, origin: outcome.origin });
+      return;
+    }
+    const result = outcome.result;
     const texts: Record<FillResult, string> = {
       filled: t('filled'),
       'username-only': t('filledUsername'),
@@ -342,8 +349,22 @@ function Unlocked({ settings, status, onStatus, onNotice, errorText, onUnlockAno
       'embedded-frame': t('embeddedFrame')
     };
     const ok = result === 'filled' || result === 'totp';
-    onNotice({ kind: ok || result === 'username-only' || result === 'password-only' ? 'info' : 'error', text: texts[result ?? 'no-form'] });
+    onNotice({ kind: ok || result === 'username-only' || result === 'password-only' ? 'info' : 'error', text: texts[result] });
     if (ok) window.close();
+  }
+
+  /**
+   * Answers a question with yes and fills. For a login frame of another site the browser asks for the permission first;
+   * that request has to come straight from the click.
+   * @param question - The question the user answered.
+   */
+  async function accept(question: Confirmation) {
+    if (question.reason === 'access' && question.origin && !(await requestHostAccess(question.origin))) {
+      setConfirm(null);
+      onNotice({ kind: 'error', text: t('frameAccessDenied') });
+      return;
+    }
+    await fill(question.entry, question.mode, [...question.accepted, question.reason]);
   }
 
   /** Reloads the unlocked vaults from the server. */
@@ -408,13 +429,19 @@ function Unlocked({ settings, status, onStatus, onNotice, errorText, onUnlockAno
         * @param event - The change event.
         */ (event) => setQuery(event.target.value)} />
       {confirm && (
-        <Alert variant="destructive">
+        <Alert variant={confirm.reason === 'access' ? 'default' : 'destructive'}>
           <ShieldAlertIcon />
-          <AlertTitle>{t('insecureTitle')}</AlertTitle>
+          <AlertTitle>{confirm.reason === 'insecure' ? t('insecureTitle') : confirm.reason === 'domain' ? t('domainTitle') : t('frameAccessTitle')}</AlertTitle>
           <AlertDescription>
-            <p>{t('insecureText')}</p>
+            <p>
+              {confirm.reason === 'insecure' ? t('insecureText')
+                : confirm.reason === 'domain' ? t('domainText', { entryHost: confirm.host ?? '', pageHost: confirm.pageHost ?? '' })
+                : t('frameAccessText', { host: confirm.host ?? '' })}
+            </p>
             <div className="mt-2 flex gap-2">
-              <Button size="sm" variant="destructive" onClick={/** Fills after confirming. */ () => void fill(confirm, 'login', true)}>{t('fillAnyway')}</Button>
+              <Button size="sm" variant={confirm.reason === 'access' ? 'default' : 'destructive'} onClick={/** Fills after confirming. */ () => void accept(confirm)}>
+                {confirm.reason === 'access' ? t('frameAccessAllow') : t('fillAnyway')}
+              </Button>
               <Button size="sm" variant="outline" onClick={/** Cancels. */ () => setConfirm(null)}>{t('cancel')}</Button>
             </div>
           </AlertDescription>
@@ -481,4 +508,32 @@ function bufferToBase64(buffer: ArrayBuffer): string {
   let binary = '';
   for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(binary);
+}
+
+/** A question the popup asks before filling. */
+interface Confirmation {
+  entry: EntrySummary;
+  mode: 'login' | 'totp';
+  /** http:// page for an https:// entry, a fit only through the registrable domain, or a login frame of another site. */
+  reason: 'insecure' | 'domain' | 'access';
+  /** The questions already answered with yes for this fill. */
+  accepted: Confirmation['reason'][];
+  /** The entry's host (domain question) or the frame's host (access question). */
+  host?: string;
+  /** The page's host, for the domain question. */
+  pageHost?: string;
+  /** The permission pattern to ask the browser for, for the access question. */
+  origin?: string;
+}
+
+/**
+ * The host name of an address, or the address itself when it has none.
+ * @param url - The address.
+ */
+function siteHost(url: string): string {
+  try {
+    return new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(url) ? url : `https://${url}`).hostname;
+  } catch {
+    return url;
+  }
 }

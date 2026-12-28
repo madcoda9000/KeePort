@@ -21,7 +21,7 @@
 All paths use the same `docker-compose.yml` and end with the same [first steps in the admin console](#-first-steps-in-the-admin-console). It starts the ready-made image of the release (`amd64` and `arm64`) from GitHub, so nothing has to be built on the NAS. See [the image](#-the-image) for Docker Hub, verifying the image and building it yourself.
 
 > [!IMPORTANT]
-> Always install a **release** (for example `v0.35.5`), not the development branch. The latest version is listed on the [Releases page](https://github.com/madcoda9000/KeePort/releases). The examples below use `v0.35.5`.
+> Always install a **release** (for example `v0.36.0`), not the development branch. The latest version is listed on the [Releases page](https://github.com/madcoda9000/KeePort/releases). The examples below use `v0.36.0`.
 
 ## 🧩 How the pieces fit together
 
@@ -124,8 +124,8 @@ ssh your-user@192.168.1.20
 cd /volume1/docker
 
 # Download and unpack the release
-curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.35.5.tar.gz | tar xz
-mv KeePort-0.35.5 keeport
+curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.36.0.tar.gz | tar xz
+mv KeePort-0.36.0 keeport
 
 # Data folder outside the app folder, writable by the container user (UID 1000)
 sudo mkdir -p /volume1/docker/keeport-data
@@ -228,8 +228,8 @@ KeePort backs itself up every day (at 21:00 by default) into `KEEPORT_BACKUP_PAT
 ssh admin@192.168.1.30
 cd /share/Container
 
-curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.35.5.tar.gz | tar xz
-mv KeePort-0.35.5 keeport
+curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.36.0.tar.gz | tar xz
+mv KeePort-0.36.0 keeport
 
 mkdir -p /share/Container/keeport-data
 chown -R 1000:1000 /share/Container/keeport-data
@@ -298,8 +298,8 @@ For a home server or VPS with Docker Engine and the Compose v2 plugin.
 
 ```bash
 mkdir keeport && cd keeport
-curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.35.5/docker-compose.yml
-curl -fsSL https://raw.githubusercontent.com/madcoda9000/KeePort/v0.35.5/.env.example -o .env
+curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.36.0/docker-compose.yml
+curl -fsSL https://raw.githubusercontent.com/madcoda9000/KeePort/v0.36.0/.env.example -o .env
 docker compose up -d
 docker compose logs keeport | grep -i "setup token"
 ```
@@ -594,17 +594,18 @@ Without the store, e.g. to test a release before it is published there: unpack `
 
 **3. Set it up.** Click the KeePort Connect icon → **Open settings**, enter the address of your web vault (e.g. `https://vault.example.com`), the WebDAV username and the app password, and click **Test connection**. The browser asks once for permission to reach exactly this address — the extension has no access to other sites. Choose the vault to unlock first and click **Save**.
 
-**4. Use it.** On a login page, click the icon, enter the master password of the vault (with a key file: **Unlock with a key file…** opens a small window) and click **Fill** next to the matching entry. **Fill code** fills the current TOTP code; the copy buttons copy the username, the password or the TOTP code.
+**4. Use it.** On a login page, click the icon, enter the master password of the vault (with a key file: **Unlock with a key file…** opens a small window) and click **Fill** next to the matching entry. **Fill code** fills the current TOTP code; the copy buttons copy the username, the password or the TOTP code. *Since 0.36* the shortcut **Alt+Shift+L** fills right away when exactly one entry fits the page (on a page with only a code field, the TOTP code), otherwise it opens the popup; **Alt+Shift+K** opens the popup. Change them under `chrome://extensions/shortcuts` (Edge: `edge://extensions/shortcuts`) or in Firefox under **Add-ons → gear icon → Manage Extension Shortcuts**.
 
 What to know:
 
 - **HTTPS only.** The extension refuses plain `http://` addresses (except `localhost`), because the app password would travel unencrypted.
 - **What is stored:** the address, the WebDAV username and the app password, in the extension's storage of this browser profile — like a KeePass app stores them. The master password and key files are never stored; the decrypted vault exists only in the extension's memory.
 - **Locking:** after 15 minutes without use (changeable in the settings), when the screen locks and when the last browser window closes — also if the browser keeps running in the background, as Edge does with its startup boost. Copied passwords and codes leave the clipboard after 30 seconds (changeable), as long as the browser allows it.
-- **Which entries fit a page:** the entry's URL must belong to the same site — the same host, a subdomain or the same registrable domain (`accounts.google.com` fits `https://google.com`, `google.com.evil.example` does not). IP addresses and names without a dot must match exactly, including the port. On an `http://` page the extension asks before filling an entry of an `https://` site. Search finds all entries, but only matching ones can be filled.
-- **The extension reaches a page only when you click its icon there** (`activeTab`); it never reads pages on its own and never submits a form.
+- **Which entries fit a page:** the entry's URL must belong to the same site — the same host, a subdomain or the same registrable domain (`accounts.google.com` fits `https://google.com`, `google.com.evil.example` does not). IP addresses and names without a dot must match exactly, including the port. On an `http://` page the extension asks before filling an entry of an `https://` site, and *since 0.36* also when the entry fits only through the registrable domain (another subdomain, e.g. an entry for `accounts.example.com` on `forum.example.com`). Search finds all entries, but only matching ones can be filled.
+- **The extension reaches a page only when you click its icon or press its shortcut there** (`activeTab`); it never reads pages on its own and never submits a form.
+- **Login forms in embedded frames** (*since 0.36*) are filled when the frame's own address fits the entry. A frame of another site (for example a sign-in frame of another subdomain) needs your permission once: the popup asks, the browser confirms, and you can withdraw it in the extension's settings. A frame of a site that does not fit the entry never gets anything.
 - **Saving and editing** (*since 0.32*): **New login → Take from this page** saves what you typed into a page's form; **Edit** changes title, username, password, website, notes and TOTP. Changes are written to the vault over WebDAV with the same conflict protection as KeePass apps, so the app password needs `read-write` permission on the vault.
-- **Not yet:** filling logins inside embedded frames (the popup says so; copying still works), and offering to save a login automatically after a form is submitted.
+- **Not yet:** offering to save a login automatically after a form is submitted.
 
 <details>
 <summary><b>For maintainers: packages, source code and the browser stores</b></summary>
@@ -625,7 +626,7 @@ Since 0.29, KeePort tells administrators about a new version itself: after signi
 ```bash
 cd /volume1/docker                         # QNAP: cd /share/Container
 sudo bash keeport/scripts/keeport-update.sh          # latest release
-sudo bash keeport/scripts/keeport-update.sh v0.35.5   # or a specific one
+sudo bash keeport/scripts/keeport-update.sh v0.36.0   # or a specific one
 ```
 
 On QNAP, prefix the command with `BASE_DIR=/share/Container`. The script:
@@ -688,8 +689,8 @@ Before it stops KeePort, the update script compares your `docker-compose.yml` wi
 ```bash
 cd /volume1/docker                # QNAP: cd /share/Container
 mv keeport keeport-old
-curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.35.5.tar.gz | tar xz
-mv KeePort-0.35.5 keeport
+curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.36.0.tar.gz | tar xz
+mv KeePort-0.36.0 keeport
 cp keeport-old/.env keeport/
 cp keeport-old/docker-compose.override.yml keeport/ 2>/dev/null || true   # if you have one
 cd keeport
@@ -703,11 +704,11 @@ Delete `keeport-old` once everything works. If you installed via Container Manag
 
 ```bash
 cd keeport
-curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.35.5/docker-compose.yml   # .env stays
+curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.36.0/docker-compose.yml   # .env stays
 docker compose up -d
 ```
 
-If you cloned the repository and build yourself: `git fetch --tags && git checkout v0.35.5 && docker compose up -d --build`.
+If you cloned the repository and build yourself: `git fetch --tags && git checkout v0.36.0 && docker compose up -d --build`.
 
 ## 📦 The image
 
@@ -718,12 +719,12 @@ Each release is published as a ready-made image for `linux/amd64` and `linux/arm
 | GitHub (default) | `ghcr.io/madcoda9000/keeport` | no download limits |
 | Docker Hub | `docker.io/madcoda9000/keeport` | also found by the Synology Container Manager registry search |
 
-Tags: the exact version (`0.35.5`), the newest patch of a minor version (`0.32`), from 1.0 on the newest release of a major version (`1`), and `latest`. Pre-releases (e.g. `1.1.0-rc.1`) only get their exact tag. `docker-compose.yml` names the exact version of its release, so an update never happens by accident. To use Docker Hub, set `KEEPORT_IMAGE=docker.io/madcoda9000/keeport` in `.env`.
+Tags: the exact version (`0.36.0`), the newest patch of a minor version (`0.32`), from 1.0 on the newest release of a major version (`1`), and `latest`. Pre-releases (e.g. `1.1.0-rc.1`) only get their exact tag. `docker-compose.yml` names the exact version of its release, so an update never happens by accident. To use Docker Hub, set `KEEPORT_IMAGE=docker.io/madcoda9000/keeport` in `.env`.
 
 **Verify an image.** GitHub keeps a signed record of the commit and workflow each image was built from. With the [GitHub CLI](https://cli.github.com/):
 
 ```bash
-gh attestation verify oci://ghcr.io/madcoda9000/keeport:0.35.5 -R madcoda9000/KeePort
+gh attestation verify oci://ghcr.io/madcoda9000/keeport:0.36.0 -R madcoda9000/KeePort
 ```
 
 The digest is the same on both registries, so the check also covers the Docker Hub image.
@@ -734,7 +735,7 @@ The digest is the same on both registries, so the check also covers the Docker H
 docker run -d --name keeport --restart unless-stopped --cap-drop ALL --security-opt no-new-privileges:true \
   -p 8080:8080 -p 192.168.1.20:8081:8081 -v /volume1/docker/keeport-data:/data \
   -e KeePort__AdminPorts__0=8081 -e ASPNETCORE_URLS="http://+:8080;http://+:8081" \
-  ghcr.io/madcoda9000/keeport:0.35.5
+  ghcr.io/madcoda9000/keeport:0.36.0
 ```
 
 Publish the admin port only on an address of your local network or VPN ([who can reach it](#who-can-reach-the-admin-console)). KeePort runs as UID 1000, needs no Linux capabilities and cannot change its own program files; *since 0.35.3* `docker-compose.yml` also drops all capabilities and sets `no-new-privileges`, as in the example.

@@ -25,9 +25,9 @@ Removing the extension deletes everything it stored.
 
 ## Web pages you visit
 
-The extension does not read web pages on its own and has no general access to websites. Only when you open its popup on a page does the browser let it see that page's address, so it can show the matching logins. It reads or changes the page only when you click a button for it:
+The extension does not read web pages on its own and has no general access to websites. Only when you open its popup on a page, or press one of its keyboard shortcuts there, does the browser let it see that page's address, so it can show the matching logins. It reads or changes the page only when you click a button for it or press the fill shortcut:
 
-- **Fill** puts the username, password or one-time code into the login form. The form is not submitted.
+- **Fill** (or the shortcut Alt+Shift+L) puts the username, password or one-time code into the login form. The form is not submitted. If the form is in an embedded frame, it is filled only when the frame's own address fits the entry. For a frame from another site, your browser first asks whether the extension may access that site; you can withdraw this in the browser's extension settings.
 - **Take from this page** reads the username and password you typed into the login form, to save them as a new login or as a new password for an existing one.
 
 Nothing of this leaves your browser except, when you save, inside the encrypted vault file sent to your own KeePort server.

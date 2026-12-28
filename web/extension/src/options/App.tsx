@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { KeyRoundIcon, PlugIcon } from 'lucide-react';
+import { KeyboardIcon, KeyRoundIcon, PlugIcon } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -26,8 +26,11 @@ export default function App() {
   const [busy, setBusy] = useState<'test' | 'save' | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
 
-  useEffect(/** Loads the stored settings. */ () => {
+  const [shortcuts, setShortcuts] = useState<chrome.commands.Command[]>([]);
+
+  useEffect(/** Loads the stored settings and the keyboard shortcuts the browser has set. */ () => {
     void loadSettings().then(setDraft);
+    void chrome.commands.getAll().then(setShortcuts).catch(/** Not available: no list. */ () => setShortcuts([]));
   }, []);
 
   /**
@@ -179,6 +182,33 @@ export default function App() {
                     <FieldDescription>{t('clipboardHelp')}</FieldDescription>
                   </Field>
                 </FieldGroup>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2"><KeyboardIcon className="size-4" /> {t('shortcutsTitle')}</CardTitle>
+                <CardDescription>{t('shortcutsHelp')}</CardDescription>
+              </CardHeader>
+              <CardContent className="grid gap-3 text-sm">
+                <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2">
+                  {[['fill-login', t('shortcutFill')], ['_execute_action', t('shortcutPopup')]].map(/**
+                    * One shortcut with what it does.
+                    * @param item - The command's name and its description.
+                    */ ([name, label]) => {
+                      const key = shortcuts.find(/** The browser's entry. @param c - One command. */ (c) => c.name === name)?.shortcut;
+                      return (
+                        <div key={name} className="contents">
+                          <dt>
+                            <kbd className="rounded border bg-muted px-1.5 py-0.5 font-mono text-xs">{key || t('shortcutNotSet')}</kbd>
+                          </dt>
+                          <dd>{label}</dd>
+                        </div>
+                      );
+                    })}
+                </dl>
+                <p className="text-muted-foreground">
+                  {t('shortcutsChange', { where: chrome.runtime.getURL('').startsWith('moz-extension:') ? t('shortcutsFirefox') : t('shortcutsChromium') })}
+                </p>
               </CardContent>
             </Card>
             {notice && (

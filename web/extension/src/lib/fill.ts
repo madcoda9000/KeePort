@@ -132,3 +132,71 @@ export function readLoginForm(): PageLogin {
   const user = [...before].reverse().find(looksLikeUser) ?? inputs.find(looksLikeUser);
   return { username: user?.value ?? '', password: current?.value ?? passwords[0]?.value ?? '', newPassword };
 }
+
+/** What a frame of the page offers for filling, as {@link probeLoginForm} reports it. */
+export interface FrameProbe {
+  /** The frame's own address. */
+  url: string;
+  /** The frame's visible size in CSS pixels (width × height). */
+  area: number;
+  /** A visible password field. */
+  hasPassword: boolean;
+  /** A visible username or e-mail field. */
+  hasUser: boolean;
+  /** A visible one-time code field. */
+  hasOtp: boolean;
+  /** A password field the user typed into, for "Take from this page". */
+  hasTypedPassword: boolean;
+  /** The visible embedded frames of this document, with the address they were loaded from. */
+  frames: { src: string; area: number }[];
+}
+
+/**
+ * Looks at one frame of the page: its address, its size and which login fields it has. Injected into every frame the
+ * extension may reach when the user fills or takes a login, so it must not use anything from outside its own body and
+ * reads no values except whether a password field was typed into.
+ */
+export function probeLoginForm(): FrameProbe {
+  /**
+   * Whether a field can be seen and typed into.
+   * @param input - The field.
+   */
+  const usable = (input: HTMLInputElement) => {
+    if (input.disabled || input.readOnly) return false;
+    const style = window.getComputedStyle(input);
+    if (style.visibility === 'hidden' || style.display === 'none' || Number(style.opacity) === 0) return false;
+    const rect = input.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0;
+  };
+  const inputs = Array.from(document.querySelectorAll('input')).filter(usable);
+  /**
+   * Whether a field looks like a username or e-mail field.
+   * @param input - The field.
+   */
+  const looksLikeUser = (input: HTMLInputElement) => {
+    const type = (input.type || 'text').toLowerCase();
+    if (!['text', 'email', 'tel', ''].includes(type)) return false;
+    const auto = (input.autocomplete || '').toLowerCase();
+    if (auto.includes('username') || auto.includes('email') || type === 'email') return true;
+    const hint = `${input.name} ${input.id} ${input.placeholder} ${input.getAttribute('aria-label') ?? ''}`.toLowerCase();
+    return /user|login|e-?mail|account|benutzer|identifiant|nutzer/.test(hint);
+  };
+  const frames = Array.from(document.querySelectorAll('iframe')).flatMap(/** A visible frame with its address. @param f - One frame. */ (f) => {
+    const rect = f.getBoundingClientRect();
+    if (rect.width <= 100 || rect.height <= 60) return [];
+    try {
+      return [{ src: new URL(f.src, location.href).href, area: Math.round(rect.width * rect.height) }];
+    } catch {
+      return [];
+    }
+  });
+  return {
+    url: location.href,
+    area: Math.round(window.innerWidth * window.innerHeight),
+    hasPassword: inputs.some(/** A password field. @param i - One field. */ (i) => i.type === 'password'),
+    hasUser: inputs.some(looksLikeUser),
+    hasOtp: inputs.some(/** A one-time code field. @param i - One field. */ (i) => (i.autocomplete || '').toLowerCase() === 'one-time-code'),
+    hasTypedPassword: inputs.some(/** A typed password. @param i - One field. */ (i) => i.type === 'password' && i.value !== ''),
+    frames
+  };
+}

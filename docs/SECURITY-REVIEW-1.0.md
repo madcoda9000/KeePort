@@ -5,9 +5,9 @@ This report describes the security review of KeePort done before version 1.0: wh
 | | |
 |---|---|
 | **Reviewed version** | 0.35.0 (commit `05b5ff1`, 2026-12-08) |
-| **Fixes released in** | 0.35.1, 0.35.2 and 0.35.3 (all 2026-12-08) |
+| **Fixes released in** | 0.35.1, 0.35.2 and 0.35.3 (all 2026-12-08), and 0.36.0 (2026-12-28) for the browser extension |
 | **Kind of review** | Internal, AI-assisted review of the whole source code by the maintainer. It is **not** an independent audit or penetration test. |
-| **Result** | No critical or high-severity findings. 8 medium and 25 low findings: all medium and 24 low findings are fixed; one low finding and some minor notes are accepted, with the reasons below. |
+| **Result** | No critical or high-severity findings. 8 medium and 25 low findings: all of them are fixed; some minor notes are accepted, with the reasons below. |
 
 ## Scope
 
@@ -80,7 +80,7 @@ Dependencies were checked with `dotnet list package --vulnerable --include-trans
 | L-F1 | Vault files and API answers could be stored in the browser's disk cache. | Fixed in 0.35.2 |
 | L-F2 | The key of a secret link stayed in the address bar and the browser history. | Fixed in 0.35.2 |
 | L-F3 | The web vault only locked in a background tab, never while the tab was in front. | Fixed in 0.35.2 |
-| L-F4 | The browser extension fills logins on a sibling subdomain (same registrable domain) without asking. | Accepted for now, see below |
+| L-F4 | The browser extension filled logins on a sibling subdomain (same registrable domain) without asking. It now asks first. | Fixed in 0.36.0 |
 | L-F5 | The CSV export of the restore preview did not protect cells against spreadsheet formulas. | Fixed in 0.35.2 |
 | L-B1 | A foreign backup could ask for a key derivation of 1 GiB and 20 passes, enough to stall a small NAS. The limit is now 256 MiB and 10 passes. | Fixed in 0.35.3 |
 | L-B2 | Unpacking a backup had no limit on size or number of files. | Fixed in 0.35.3 |
@@ -95,7 +95,6 @@ These were found and deliberately not changed. Each is a documented trade-off or
 
 | Finding | Why it stays |
 |---|---|
-| **L-F4** Filling on a sibling subdomain without asking | The extension never fills without a click, matches only the same registrable domain (with the public suffix list, so `*.github.io` pages are kept apart) and asks before filling an `https` login on an `http` page. A question for every sibling subdomain is planned with the next extension release. |
 | Large WebDAV uploads are held in memory | Needs write access to a vault and is bounded by the request limits and the upload size of 200 MB. |
 | E-mails per secret link are not limited | Only the owner of a share can send it, the content is fixed, and the sending is in the audit log. |
 | `If-Match: *` skips the conflict check | Part of WebDAV; KeePass apps send real ETags. |

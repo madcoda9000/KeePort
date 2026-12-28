@@ -10,6 +10,8 @@ Keep this file in sync with the extension: permissions, behaviour and the privac
 | Name | KeePort Connect |
 | Chrome Web Store | https://chromewebstore.google.com/detail/keeport-connect/ffjhbcoajeocklbenmjalhmbjiadcikg (ID `ffjhbcoajeocklbenmjalhmbjiadcikg`, public since 0.32.4) |
 | addons.mozilla.org | https://addons.mozilla.org/firefox/addon/keeport-connect/ (public since 0.32.4, approved 2026-12-08) |
+| Chrome Developer Dashboard | https://chrome.google.com/webstore/devconsole (sign in with the publisher's Google account, then **KeePort Connect**) |
+| AMO Developer Hub | https://addons.mozilla.org/developers/addon/keeport-connect/edit (all add-ons: https://addons.mozilla.org/developers/addons) |
 | Package for Chrome | `keeport-connect-chromium-<version>.zip` from the GitHub release |
 | Package for Firefox | `keeport-connect-firefox-<version>.zip` and `keeport-connect-source-<version>.zip` |
 | Homepage | https://github.com/madcoda9000/KeePort |
@@ -45,13 +47,15 @@ What it does:
 • Searches all unlocked vaults.
 • Saves new logins from what you typed into a sign-up or login form, and updates the password after you changed it on a website.
 • Edits title, username, password, website, notes and TOTP of an entry. The previous state goes into the entry's history, as in KeePass.
-• Warns before filling into a page without HTTPS.
+• Fills login forms inside embedded frames too; a sign-in frame of another site only after you allow that site once.
+• Keyboard shortcuts: Alt+Shift+L fills the login (or the one-time code) when exactly one entry fits the page, Alt+Shift+K opens the popup. Both can be changed in the browser.
+• Asks before filling into a page without HTTPS, and on another subdomain of the same site.
 
 How it protects your data:
 • Your vaults are downloaded encrypted over WebDAV and decrypted only inside the extension, with your master password. The master password and the vault contents are never stored.
 • It talks only to your own KeePort server. No analytics, no tracking, no account with anyone, no code loaded from the internet.
 • It locks after a time you choose, when your computer locks and when the last browser window closes.
-• No access to websites in general: it sees a page only when you open its popup there, and changes it only when you click "Fill".
+• No access to websites in general: it sees a page only when you open its popup or press its shortcut there, and changes it only when you click "Fill" or press the fill shortcut.
 • Changes are written with a version check, so a change made elsewhere in the meantime is never overwritten.
 
 Works with KeePort 0.32 or newer. Source code and documentation: https://github.com/madcoda9000/KeePort/wiki/Browser-Extension
@@ -69,13 +73,15 @@ Was die Erweiterung kann:
 • Durchsucht alle entsperrten Tresore.
 • Speichert neue Logins aus dem, was du in ein Anmelde- oder Registrierungsformular getippt hast, und übernimmt ein neues Passwort, nachdem du es auf einer Website geändert hast.
 • Bearbeitet Titel, Benutzername, Passwort, Website, Notiz und TOTP eines Eintrags. Der vorherige Stand landet im Verlauf des Eintrags, wie in KeePass.
-• Warnt, bevor sie auf einer Seite ohne HTTPS ausfüllt.
+• Füllt auch Anmeldeformulare in eingebetteten Frames aus; einen Anmelde-Frame einer anderen Website erst, nachdem du diese Website einmal freigegeben hast.
+• Tastenkürzel: Alt+Shift+L füllt die Anmeldung (oder den Einmalcode) aus, wenn genau ein Eintrag zur Seite passt, Alt+Shift+K öffnet das Popup. Beide lassen sich im Browser ändern.
+• Fragt nach, bevor sie auf einer Seite ohne HTTPS oder auf einer anderen Subdomain derselben Website ausfüllt.
 
 So schützt sie deine Daten:
 • Deine Tresore werden verschlüsselt per WebDAV geladen und nur in der Erweiterung mit deinem Master-Passwort entschlüsselt. Master-Passwort und Tresorinhalt werden nie gespeichert.
 • Sie spricht nur mit deinem eigenen KeePort-Server. Keine Analyse, kein Tracking, kein Konto bei irgendwem, kein Code aus dem Internet.
 • Sie sperrt nach einer Zeit, die du wählst, wenn dein Computer gesperrt wird und wenn das letzte Browserfenster geschlossen wird.
-• Kein allgemeiner Zugriff auf Websites: Sie sieht eine Seite nur, wenn du dort ihr Popup öffnest, und ändert sie nur, wenn du auf „Ausfüllen“ klickst.
+• Kein allgemeiner Zugriff auf Websites: Sie sieht eine Seite nur, wenn du dort ihr Popup öffnest oder ihr Tastenkürzel drückst, und ändert sie nur, wenn du auf „Ausfüllen“ klickst oder das Kürzel zum Ausfüllen drückst.
 • Änderungen werden mit einer Versionsprüfung geschrieben, damit eine zwischenzeitliche Änderung an anderer Stelle nie überschrieben wird.
 
 Funktioniert mit KeePort 0.32 oder neuer. Quellcode und Anleitung: https://github.com/madcoda9000/KeePort/wiki/Browser-Extension
@@ -93,13 +99,15 @@ Ce que fait l'extension :
 • Recherche dans tous les coffres déverrouillés.
 • Enregistre de nouveaux identifiants à partir de ce que vous avez saisi dans un formulaire de connexion ou d'inscription, et reprend le nouveau mot de passe après un changement sur un site.
 • Modifie le titre, le nom d'utilisateur, le mot de passe, le site, les notes et le TOTP d'une entrée. L'état précédent est conservé dans l'historique de l'entrée, comme dans KeePass.
-• Avertit avant de remplir une page sans HTTPS.
+• Remplit aussi les formulaires de connexion dans les cadres intégrés ; un cadre de connexion d'un autre site seulement après que vous avez autorisé ce site une fois.
+• Raccourcis clavier : Alt+Maj+L remplit la connexion (ou le code à usage unique) lorsqu'une seule entrée correspond à la page, Alt+Maj+K ouvre la fenêtre. Les deux se modifient dans le navigateur.
+• Demande confirmation avant de remplir une page sans HTTPS ou un autre sous-domaine du même site.
 
 Comment elle protège vos données :
 • Vos coffres sont téléchargés chiffrés via WebDAV et déchiffrés uniquement dans l'extension, avec votre mot de passe maître. Le mot de passe maître et le contenu des coffres ne sont jamais enregistrés.
 • Elle communique uniquement avec votre propre serveur KeePort. Aucune analyse, aucun suivi, aucun compte, aucun code chargé depuis Internet.
 • Elle se verrouille après le délai choisi, quand votre ordinateur se verrouille et quand la dernière fenêtre du navigateur se ferme.
-• Aucun accès général aux sites web : elle ne voit une page que lorsque vous y ouvrez sa fenêtre, et ne la modifie que lorsque vous cliquez sur « Remplir ».
+• Aucun accès général aux sites web : elle ne voit une page que lorsque vous y ouvrez sa fenêtre ou appuyez sur son raccourci, et ne la modifie que lorsque vous cliquez sur « Remplir » ou utilisez le raccourci de remplissage.
 • Les modifications sont écrites avec un contrôle de version : une modification faite ailleurs entre-temps n'est jamais écrasée.
 
 Compatible avec KeePort 0.32 ou plus récent. Code source et documentation : https://github.com/madcoda9000/KeePort/wiki/Browser-Extension
@@ -123,7 +131,7 @@ Compatible avec KeePort 0.32 ou plus récent. Code source et documentation : htt
 | `alarms` | Locks the vaults after the time without use the user chose (15 minutes by default). |
 | `clipboardWrite` | Copies a password or one-time code when the user clicks the copy button, and empties the clipboard again after the time the user chose (30 seconds by default). |
 | `offscreen` | The decrypted vaults live in an offscreen document, which provides the DOM XML parser needed to read KeePass files and the clipboard access to empty the clipboard after copying. The service worker has neither. |
-| Host permission (optional, `https://*/*`) | Only for the single address of the user's own KeePort server, asked for with the browser's permission dialog when the user enters it in the options. Used to download and upload the encrypted vault files over WebDAV. The extension does not request access to any other site. |
+| Host permission (optional, `https://*/*`) | Requested one site at a time with the browser's permission dialog, never in general: (1) the address of the user's own KeePort server, when the user enters it in the options, to download and upload the encrypted vault files over WebDAV; (2) since 0.36, and only when the user clicks "Allow and fill" in the popup, the site of a login form embedded in the current page (for example a sign-in frame of another subdomain), so the extension can fill it. The extension only fills there after a click or the fill shortcut, never reads pages on its own, and the user can withdraw each site in the browser's extension settings. |
 
 ### Remote code
 
@@ -198,7 +206,7 @@ Answer "Yes" to "Do you need to submit source code?" (the code is bundled and mi
 >
 > Guide: https://github.com/madcoda9000/KeePort/wiki/Browser-Extension
 >
-> Permissions: the host permission is optional and requested only for the single address of the user's own KeePort server. `scripting` with `activeTab` runs a function in the current tab only when the user clicks "Fill" or "Take from this page".
+> Permissions: the host permission is optional and requested one site at a time: the address of the user's own KeePort server, and (since 0.36) the site of a login frame embedded in a page, only after the user clicks "Allow and fill". `scripting` with `activeTab` runs a function in the current tab (and its login frames) only when the user clicks "Fill", "Take from this page" or presses the fill shortcut (`commands`, Alt+Shift+L), which counts as a user action for activeTab.
 >
 > About the validator warnings:
 > - `offscreen.*` in background.js: the same background script serves Chromium and Firefox. The offscreen calls run only in Chromium; in Firefox the background page holds the vaults itself and that branch is never reached (see `usesOffscreen` in src/background.ts).
@@ -211,6 +219,6 @@ Answer "Yes" to "Do you need to submit source code?" (the code is bundled and mi
 ## Every new version
 
 1. Wait for the release workflow; it attaches the three packages to the GitHub release.
-2. **Chrome:** Developer Dashboard → KeePort Connect → Package → Upload new package (`keeport-connect-chromium-<version>.zip`) → Submit for review. Update the description if features changed.
-3. **AMO:** Developer Hub → KeePort Connect → Upload New Version → `keeport-connect-firefox-<version>.zip`, then the source package `keeport-connect-source-<version>.zip`. Paste the CHANGELOG section as release notes.
+2. **Chrome:** [Developer Dashboard](https://chrome.google.com/webstore/devconsole) → KeePort Connect → Package → Upload new package (`keeport-connect-chromium-<version>.zip`) → Submit for review. Update the description if features changed.
+3. **AMO:** [Developer Hub](https://addons.mozilla.org/developers/addon/keeport-connect/edit) → Upload New Version → `keeport-connect-firefox-<version>.zip`, then the source package `keeport-connect-source-<version>.zip`. Paste the CHANGELOG section as release notes.
 4. If permissions changed: update the justifications above, the privacy policy and both store forms.

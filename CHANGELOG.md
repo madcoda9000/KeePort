@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.36.0] - 2026-12-28
+
+### Added
+
+- **KeePort Connect fills login forms inside embedded frames.** A frame is filled only when its own address fits the entry, and the page around it must fit as well. A frame of the same site is filled right away; a sign-in frame of another subdomain or site needs your permission once (the popup asks "Allow and fill", the browser confirms, and you can withdraw it in the extension's settings). A frame of a site that does not fit the entry never gets anything. "Take from this page" reads a typed login from a frame of the same site, too.
+- **Keyboard shortcuts in KeePort Connect:** Alt+Shift+L fills the login right away when exactly one entry clearly fits the page — on a page with only a one-time code field, the TOTP code — and otherwise opens the popup; Alt+Shift+K opens the popup. The icon shows ✓ or ! afterwards. The settings page lists the current shortcuts and where to change them.
+- **KeePort Connect asks before filling on another subdomain** of the same site: an entry for `accounts.example.com` is no longer filled on `forum.example.com` without a question, since other people may run pages there (accepted finding L-F4 of the security review).
+- The extension's name, description and shortcut names come in English, German and French (`_locales`), so the Chrome Web Store can show German and French listings.
+
+### Changed
+
+- The privacy policy, the store texts and the reasons for the optional host permission describe the embedded login frames and the shortcuts.
+- The store notes link the Chrome Developer Dashboard and the AMO Developer Hub.
+- The [security review](docs/SECURITY-REVIEW-1.0.md) lists L-F4 as fixed.
+
 ## [0.35.5] - 2026-12-08
 
 ### Changed
@@ -959,6 +974,7 @@ First beta release.
 - Login and setup share a configurable per-IP rate limit; session checks and sign-out are exempt. WebDAV has a separate configurable limit applied before authentication.
 - Admin accounts can only sign in to the Admin console; Vault and WebDAV require a separate user account. Admin sessions are scoped to the Admin API, so existing admins need to sign in again after updating.
 
+[0.36.0]: https://github.com/madcoda9000/KeePort/compare/v0.35.5...v0.36.0
 [0.35.5]: https://github.com/madcoda9000/KeePort/compare/v0.35.4...v0.35.5
 [0.35.4]: https://github.com/madcoda9000/KeePort/compare/v0.35.3...v0.35.4
 [0.35.3]: https://github.com/madcoda9000/KeePort/compare/v0.35.2...v0.35.3

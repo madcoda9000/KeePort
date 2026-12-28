@@ -6,8 +6,9 @@ import { Field, FieldDescription, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Textarea } from '@/components/ui/textarea';
-import { activeTab, askHost, runInTab } from '@/lib/browser-api';
-import { readLoginForm, type PageLogin } from '@/lib/fill';
+import { activeTab, askHost } from '@/lib/browser-api';
+import { readTypedLogin } from '@/lib/autofill';
+import type { PageLogin } from '@/lib/fill';
 import type { EntryChange, EntryDraft, EntrySummary, ErrorCode, FolderOption, HostStatus, SaveResult } from '@/lib/messages';
 import type { Settings } from '@/lib/settings';
 import { generatePassword } from '@shared/kdbx/password';
@@ -91,7 +92,7 @@ export function EntryForm({ target, settings, status, matches, errorText, onDone
     const tab = await activeTab();
     let login: PageLogin | undefined;
     try {
-      login = tab?.id ? await runInTab(tab.id, readLoginForm, []) : undefined;
+      login = tab?.id && tab.url ? await readTypedLogin(tab.id, tab.url) : undefined;
     } catch {
       login = undefined;
     }
