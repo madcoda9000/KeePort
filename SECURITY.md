@@ -4,11 +4,11 @@ KeePort stores password vaults, so security reports are taken seriously and hand
 
 ## Supported versions
 
-KeePort is in beta. Security fixes are made for the **latest release** only; please update before reporting and check whether the problem still exists there. The latest version is listed on the [Releases page](https://github.com/madcoda9000/KeePort/releases).
+Security fixes are made for the **latest release** only; please update before reporting and check whether the problem still exists there. The latest version is listed on the [Releases page](https://github.com/madcoda9000/KeePort/releases).
 
 | Version | Security fixes |
 |---|---|
-| Latest 0.x release | ✅ |
+| Latest 1.x release | ✅ |
 | Older releases | ❌ — please update |
 
 ## Reporting a vulnerability

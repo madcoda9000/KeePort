@@ -94,7 +94,7 @@ jobs:
           username: ${{ vars.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      # v0.28.0 -> 0.28.0, 0.28 and latest. No "0" tag while KeePort is in beta.
+      # v1.2.0 -> 1.2.0, 1.2, 1 and latest; v0.x had no "0" tag, since 0.x minor versions could break things.
       - name: Tags and labels
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0

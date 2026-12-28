@@ -21,7 +21,7 @@
 All paths use the same `docker-compose.yml` and end with the same [first steps in the admin console](#-first-steps-in-the-admin-console). It starts the ready-made image of the release (`amd64` and `arm64`) from GitHub, so nothing has to be built on the NAS. See [the image](#-the-image) for Docker Hub, verifying the image and building it yourself.
 
 > [!IMPORTANT]
-> Always install a **release** (for example `v0.36.0`), not the development branch. The latest version is listed on the [Releases page](https://github.com/madcoda9000/KeePort/releases). The examples below use `v0.36.0`.
+> Always install a **release** (for example `v1.0.0`), not the development branch. The latest version is listed on the [Releases page](https://github.com/madcoda9000/KeePort/releases). The examples below use `v1.0.0`.
 
 ## 🧩 How the pieces fit together
 
@@ -124,8 +124,8 @@ ssh your-user@192.168.1.20
 cd /volume1/docker
 
 # Download and unpack the release
-curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.36.0.tar.gz | tar xz
-mv KeePort-0.36.0 keeport
+curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v1.0.0.tar.gz | tar xz
+mv KeePort-1.0.0 keeport
 
 # Data folder outside the app folder, writable by the container user (UID 1000)
 sudo mkdir -p /volume1/docker/keeport-data
@@ -228,8 +228,8 @@ KeePort backs itself up every day (at 21:00 by default) into `KEEPORT_BACKUP_PAT
 ssh admin@192.168.1.30
 cd /share/Container
 
-curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.36.0.tar.gz | tar xz
-mv KeePort-0.36.0 keeport
+curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v1.0.0.tar.gz | tar xz
+mv KeePort-1.0.0 keeport
 
 mkdir -p /share/Container/keeport-data
 chown -R 1000:1000 /share/Container/keeport-data
@@ -298,8 +298,8 @@ For a home server or VPS with Docker Engine and the Compose v2 plugin.
 
 ```bash
 mkdir keeport && cd keeport
-curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.36.0/docker-compose.yml
-curl -fsSL https://raw.githubusercontent.com/madcoda9000/KeePort/v0.36.0/.env.example -o .env
+curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v1.0.0/docker-compose.yml
+curl -fsSL https://raw.githubusercontent.com/madcoda9000/KeePort/v1.0.0/.env.example -o .env
 docker compose up -d
 docker compose logs keeport | grep -i "setup token"
 ```
@@ -577,7 +577,7 @@ With [e-mail](#-e-mail-optional) set up, two options can be allowed:
 - Every WebDAV request is logged (method, path, status, credential, client IP, `If-Match`, `Depth`, `Destination`, `Overwrite`, size, duration — never passwords or file contents). Admins see the latest 5,000 under **Logs → WebDAV logs**.
 </details>
 
-## 🧩 Browser extension (beta)
+## 🧩 Browser extension
 
 *Since 0.31.* **KeePort Connect** fills and copies logins from your vaults in Chrome, Edge, Brave and Firefox. It opens the vaults like a KeePass app: over WebDAV with an app password, and decrypted only inside the extension with your master password.
 
@@ -603,7 +603,7 @@ What to know:
 - **Locking:** after 15 minutes without use (changeable in the settings), when the screen locks and when the last browser window closes — also if the browser keeps running in the background, as Edge does with its startup boost. Copied passwords and codes leave the clipboard after 30 seconds (changeable), as long as the browser allows it.
 - **Which entries fit a page:** the entry's URL must belong to the same site — the same host, a subdomain or the same registrable domain (`accounts.google.com` fits `https://google.com`, `google.com.evil.example` does not). IP addresses and names without a dot must match exactly, including the port. On an `http://` page the extension asks before filling an entry of an `https://` site, and *since 0.36* also when the entry fits only through the registrable domain (another subdomain, e.g. an entry for `accounts.example.com` on `forum.example.com`). Search finds all entries, but only matching ones can be filled.
 - **The extension reaches a page only when you click its icon or press its shortcut there** (`activeTab`); it never reads pages on its own and never submits a form.
-- **Login forms in embedded frames** (*since 0.36*) are filled when the frame's own address fits the entry. A frame of another site (for example a sign-in frame of another subdomain) needs your permission once: the popup asks, the browser confirms, and you can withdraw it in the extension's settings. A frame of a site that does not fit the entry never gets anything.
+- **Login forms in embedded frames** (*since 0.36*) are filled when the frame's own address fits the entry. A frame of another site (for example a sign-in frame of another subdomain) needs your permission once: the popup asks, the browser confirms, and you can withdraw it in the browser's settings for the extension. A frame of a site that does not fit the entry never gets anything.
 - **Saving and editing** (*since 0.32*): **New login → Take from this page** saves what you typed into a page's form; **Edit** changes title, username, password, website, notes and TOTP. Changes are written to the vault over WebDAV with the same conflict protection as KeePass apps, so the app password needs `read-write` permission on the vault.
 - **Not yet:** offering to save a login automatically after a form is submitted.
 
@@ -626,7 +626,7 @@ Since 0.29, KeePort tells administrators about a new version itself: after signi
 ```bash
 cd /volume1/docker                         # QNAP: cd /share/Container
 sudo bash keeport/scripts/keeport-update.sh          # latest release
-sudo bash keeport/scripts/keeport-update.sh v0.36.0   # or a specific one
+sudo bash keeport/scripts/keeport-update.sh v1.0.0   # or a specific one
 ```
 
 On QNAP, prefix the command with `BASE_DIR=/share/Container`. The script:
@@ -640,14 +640,11 @@ On QNAP, prefix the command with `BASE_DIR=/share/Container`. The script:
 
 It never deletes anything — it prints the cleanup commands at the end. *Since 0.35.3* the data copies in `keeport-backups/` are only readable by root; they are **not encrypted**, so delete older ones you no longer need. If `.env` contains `KEEPORT_VERSION`, the script warns you: that line keeps the image at one version. Set `YES=1` to skip the confirmation prompt, e.g. in a scheduled task (for a password manager, updating by hand after reading the changelog is the safer habit).
 
-> [!NOTE]
-> **Updating from 0.27.x to 0.28 or later:** the script of your current version still builds the image of the new release itself, once. From the next update on, it downloads the ready-made image.
-
 ### Versions and going back
 
 KeePort uses [semantic versioning](https://semver.org): `1.2.3` is major `1`, minor `2`, patch `3`. Patch releases fix bugs, minor releases add features, and only a new major version may require you to change something.
 
-From **1.0** on, these stay compatible within a major version (all `1.x`):
+These stay compatible within a major version (all `1.x`):
 
 - the settings in `.env` and `docker-compose.yml`, and the ports,
 - the data folder: every `1.x` starts on the data of an earlier `1.x` and of the last `0.x`, and brings it up to date by itself,
@@ -661,6 +658,16 @@ The web vault's and admin console's internal API and the other log lines may cha
 **Going back to an older version** is not possible once a newer one has started on your data. *Since 0.35*, KeePort records the version of its database layout and refuses to start on data of a newer layout. The log then says `The data in /data was last used by KeePort …`, and nothing is changed. Start the newer version again, or [restore a backup](#restore) made with the older version into an empty data folder. Within the same layout (usually between patch releases), going back works.
 
 The update script makes a copy of the data before every update (`keeport-backups/keeport-data-v<old>-<time>.tgz`). If the new version does not start, it goes back to the previous version with that copy by itself.
+
+### Updating from 0.x to 1.0
+
+*Since 1.0.* Nothing has to be changed by hand: update as usual with the update script (or the steps below). KeePort brings the data folder of any `0.x` release with a published image (0.28 or newer) up to date at the first start; older installations update to the last `0.x` first.
+
+1. Make a backup first (**Admin → Settings → Backups → Back up now**) and keep the file on another device. The update script also keeps a copy of the data folder.
+2. Update. The first start of 1.0 may take a few seconds longer while the database is brought up to date.
+3. Check the container log: it says `KeePort 1.0.0 starting` and, at the end, `KeePort is ready.`
+
+Going back to `0.x` after 1.0 has started on your data is not supported ([why](#versions-and-going-back)). If you need to, restore the backup from step 1 into an empty data folder with the old version.
 
 ### Own additions to docker-compose.yml
 
@@ -689,8 +696,8 @@ Before it stops KeePort, the update script compares your `docker-compose.yml` wi
 ```bash
 cd /volume1/docker                # QNAP: cd /share/Container
 mv keeport keeport-old
-curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v0.36.0.tar.gz | tar xz
-mv KeePort-0.36.0 keeport
+curl -L https://github.com/madcoda9000/KeePort/archive/refs/tags/v1.0.0.tar.gz | tar xz
+mv KeePort-1.0.0 keeport
 cp keeport-old/.env keeport/
 cp keeport-old/docker-compose.override.yml keeport/ 2>/dev/null || true   # if you have one
 cd keeport
@@ -704,11 +711,11 @@ Delete `keeport-old` once everything works. If you installed via Container Manag
 
 ```bash
 cd keeport
-curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v0.36.0/docker-compose.yml   # .env stays
+curl -fsSLO https://raw.githubusercontent.com/madcoda9000/KeePort/v1.0.0/docker-compose.yml   # .env stays
 docker compose up -d
 ```
 
-If you cloned the repository and build yourself: `git fetch --tags && git checkout v0.36.0 && docker compose up -d --build`.
+If you cloned the repository and build yourself: `git fetch --tags && git checkout v1.0.0 && docker compose up -d --build`.
 
 ## 📦 The image
 
@@ -719,12 +726,12 @@ Each release is published as a ready-made image for `linux/amd64` and `linux/arm
 | GitHub (default) | `ghcr.io/madcoda9000/keeport` | no download limits |
 | Docker Hub | `docker.io/madcoda9000/keeport` | also found by the Synology Container Manager registry search |
 
-Tags: the exact version (`0.36.0`), the newest patch of a minor version (`0.32`), from 1.0 on the newest release of a major version (`1`), and `latest`. Pre-releases (e.g. `1.1.0-rc.1`) only get their exact tag. `docker-compose.yml` names the exact version of its release, so an update never happens by accident. To use Docker Hub, set `KEEPORT_IMAGE=docker.io/madcoda9000/keeport` in `.env`.
+Tags: the exact version (`1.0.0`), the newest patch of a minor version (`1.0`), the newest release of a major version (`1`, a safe choice that stays compatible), and `latest`. Pre-releases (e.g. `1.1.0-rc.1`) only get their exact tag. `docker-compose.yml` names the exact version of its release, so an update never happens by accident. To use Docker Hub, set `KEEPORT_IMAGE=docker.io/madcoda9000/keeport` in `.env`.
 
 **Verify an image.** GitHub keeps a signed record of the commit and workflow each image was built from. With the [GitHub CLI](https://cli.github.com/):
 
 ```bash
-gh attestation verify oci://ghcr.io/madcoda9000/keeport:0.36.0 -R madcoda9000/KeePort
+gh attestation verify oci://ghcr.io/madcoda9000/keeport:1.0.0 -R madcoda9000/KeePort
 ```
 
 The digest is the same on both registries, so the check also covers the Docker Hub image.
@@ -735,7 +742,7 @@ The digest is the same on both registries, so the check also covers the Docker H
 docker run -d --name keeport --restart unless-stopped --cap-drop ALL --security-opt no-new-privileges:true \
   -p 8080:8080 -p 192.168.1.20:8081:8081 -v /volume1/docker/keeport-data:/data \
   -e KeePort__AdminPorts__0=8081 -e ASPNETCORE_URLS="http://+:8080;http://+:8081" \
-  ghcr.io/madcoda9000/keeport:0.36.0
+  ghcr.io/madcoda9000/keeport:1.0.0
 ```
 
 Publish the admin port only on an address of your local network or VPN ([who can reach it](#who-can-reach-the-admin-console)). KeePort runs as UID 1000, needs no Linux capabilities and cannot change its own program files; *since 0.35.3* `docker-compose.yml` also drops all capabilities and sets `no-new-privileges`, as in the example.

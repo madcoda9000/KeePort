@@ -5,6 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.0] - 2026-12-28
+
+KeePort 1.0 is the first stable release. It adds no new features compared with 0.36.0; what changes is the promise that comes with it.
+
+**What 1.0 means**
+
+- **Compatibility within 1.x:** the settings in `.env` and `docker-compose.yml`, the ports, the data folder, the WebDAV addresses and app passwords, the backups and the browser extension stay compatible across all `1.x` releases. Updates bring the data up to date by themselves; only a `2.0` may ask you to change something ([details](docs/DEPLOYMENT.md#versions-and-going-back)).
+- **Updating from 0.x** needs nothing by hand: KeePort 1.0 starts on the data of every 0.x release since 0.28, which an automatic check confirms for 0.28, 0.31, 0.33 and 0.34, including their backups. Make a backup first: going back to 0.x afterwards is not supported ([how to update](docs/DEPLOYMENT.md#updating-from-0x-to-10)).
+- **Reviewed for security:** before 1.0 the whole code was reviewed area by area; every finding is fixed in 0.35.1 to 0.36.0, and the [security review](docs/SECURITY-REVIEW-1.0.md) describes what was checked and found.
+- **Security fixes** are made for the latest `1.x` release ([SECURITY.md](SECURITY.md)).
+- **Image tags:** besides `1.0.0`, `1.0` and `latest` there is now `1`, which follows every compatible release.
+
+### Changed
+
+- The web vault, the admin console and KeePort Connect are no longer called beta.
+- The deployment guide explains how to update from 0.x to 1.0, and the README states what 1.0 promises.
+- SECURITY.md: security fixes are made for the latest 1.x release.
+
+### Fixed
+
+- KeePort Connect said that the access to an embedded login frame can be withdrawn in the extension's settings; it is withdrawn in the browser's settings for the extension, as the popup, the privacy policy and the guide now say.
+- About 45 places in the user manual (wiki) brought up to date with 0.35 and 0.36: limits for conflict copies, sessions, IPv6 request limits, e-mail changes with the password, secret links, the extension's shortcuts, and two broken links.
+
 ## [0.36.0] - 2026-12-28
 
 ### Added
@@ -974,6 +997,7 @@ First beta release.
 - Login and setup share a configurable per-IP rate limit; session checks and sign-out are exempt. WebDAV has a separate configurable limit applied before authentication.
 - Admin accounts can only sign in to the Admin console; Vault and WebDAV require a separate user account. Admin sessions are scoped to the Admin API, so existing admins need to sign in again after updating.
 
+[1.0.0]: https://github.com/madcoda9000/KeePort/compare/v0.36.0...v1.0.0
 [0.36.0]: https://github.com/madcoda9000/KeePort/compare/v0.35.5...v0.36.0
 [0.35.5]: https://github.com/madcoda9000/KeePort/compare/v0.35.4...v0.35.5
 [0.35.4]: https://github.com/madcoda9000/KeePort/compare/v0.35.3...v0.35.4
